@@ -768,6 +768,10 @@ function editedSvg() {
           return extraAttrs;
         });
     }
+  } else if (!isMultiColor) {
+    content = content
+      .replace(/\sstroke=["']currentColor["']/gi, ` stroke="${primaryColor}"`)
+      .replace(/\sfill=["']currentColor["']/gi, ` fill="${primaryColor}"`);
   }
 
   let cleanAttrs = attributes;
