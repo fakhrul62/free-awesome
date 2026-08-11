@@ -372,7 +372,7 @@ async function selectIcon(icon) {
     setDownloadsEnabled(true);
   } catch (error) {
     if (requestId !== state.selectionRequest) return;
-    els.previewBox.innerHTML = '<span class="preview-message">Could not load icon. Open with start-icon-shelf.bat or http://127.0.0.1:5177/index.html</span>';
+    els.previewBox.innerHTML = '<span class="preview-message">Could not load icon. Please try again or refresh the page.</span>';
     console.error(error);
   }
 }
