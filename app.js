@@ -789,7 +789,8 @@ function editedSvg() {
     let rootAttrs = cleanAttrs;
     if (state.colorModified && !isMultiColor) {
       const fillStrokeAttrs = isStroke ? `fill="none" stroke="${primaryColor}"` : `fill="${primaryColor}"`;
-      rootAttrs = `${cleanAttrs} ${fillStrokeAttrs} color="${primaryColor}"`;
+      const strippedAttrs = cleanAttrs.replace(/\s*(fill|stroke)=["'][^"']*["']/gi, "");
+      rootAttrs = `${strippedAttrs} ${fillStrokeAttrs} color="${primaryColor}"`;
     }
     const viewBox = parseViewBox(cleanAttrs);
     return convertInlineStylesToPresentationAttributes(`<svg width="${formatNumber(viewBox.width)}" height="${formatNumber(viewBox.height)}" ${rootAttrs} overflow="visible">${content}</svg>`);
@@ -847,7 +848,14 @@ function refreshPreview() {
 
 function downloadSvg() {
   if (!state.selected) return;
-  const blob = new Blob([editedSvg()], { type: "image/svg+xml;charset=utf-8" });
+  const size = Number(els.exportSize.value);
+  let svgText = editedSvg();
+  if (size && svgText) {
+    svgText = svgText
+      .replace(/ width="[\d.]+"/, ` width="${size}"`)
+      .replace(/ height="[\d.]+"/, ` height="${size}"`);
+  }
+  const blob = new Blob([svgText], { type: "image/svg+xml;charset=utf-8" });
   saveBlob(blob, exportName("svg"));
 }
 
