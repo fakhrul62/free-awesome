@@ -4,7 +4,7 @@ A fast, browser-based icon picker for browsing, recoloring, previewing, and expo
 
 ## Live site
 
-Visit [free-awesome.vercel.app](https://free-awesome.vercel.app).
+Visit [free-awesome.vercel.app](https://free-awesome.vercel.app). See the [portfolio project](https://fakhrulalam.site/work/apiro-free-icon-picker/) for an overview.
 
 ## How to use
 
