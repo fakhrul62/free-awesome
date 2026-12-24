@@ -1,3 +1,5 @@
 .vercel
 .mimocode
 scratch/
+.cache/
+.claude/

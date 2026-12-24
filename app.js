@@ -1,1027 +1,868 @@
-const iconNamesByCategory = window.ICON_MANIFEST || {};
-const categories = Object.keys(iconNamesByCategory).sort((a, b) => a.localeCompare(b));
-const categoryIcons = new Map(
-  categories.map((category) => [
-    category,
-    iconNamesByCategory[category].map((name) => ({
-      name,
-      category,
-      path: `freeawesome/${category}/${name}.svg`,
-    })),
-  ]),
-);
-const icons = categories.flatMap((category) => categoryIcons.get(category));
-const batchSize = 120;
+"use strict";
 
-const FAMILIES = [
-  {
-    id: "all",
-    name: "All Styles",
-    categories: []
-  },
-  {
-    id: "line",
-    name: "Line Icons",
-    categories: ["line"]
-  },
-  {
-    id: "solid",
-    name: "Solid Icons",
-    categories: ["solid"]
-  },
-  {
-    id: "duotone",
-    name: "Duotone Icons",
-    categories: ["duotone"]
-  },
-  {
-    id: "bold",
-    name: "Bold Icons",
-    categories: ["bold"]
-  },
-  {
-    id: "colored",
-    name: "Colored Icons",
-    categories: ["colored"]
-  },
-  {
-    id: "misc",
-    name: "Misc Icons",
-    categories: ["misc"]
-  }
-];
-
-const state = {
-  family: "all",
-  style: "all",
-  query: "",
-  visible: batchSize,
-  filtered: icons,
-  selected: null,
-  svgText: "",
-  selectionRequest: 0,
-  colorModified: false,
-  iconColors: [],
-  isMultiColor: false,
-};
-
-const els = {
-  totalCount: document.querySelector("#totalCount"),
-  categoryCount: document.querySelector("#categoryCount"),
-  searchInput: document.querySelector("#searchInput"),
-  clearSearch: document.querySelector("#clearSearch"),
-  familyTabs: document.querySelector("#familyTabs"),
-  styleTabs: document.querySelector("#styleTabs"),
-  resultCount: document.querySelector("#resultCount"),
-  activeCategory: document.querySelector("#activeCategory"),
-  iconGrid: document.querySelector("#iconGrid"),
-  iconScroll: document.querySelector("#iconScroll"),
-  loadMore: document.querySelector("#loadMore"),
-  emptyState: document.querySelector("#emptyState"),
-  previewBox: document.querySelector("#previewBox"),
-  selectedName: document.querySelector("#selectedName"),
-  selectedPath: document.querySelector("#selectedPath"),
-  colorControlsContainer: document.querySelector("#colorControlsContainer"),
-  iconColor: document.querySelector("#iconColor"),
-  exportSize: document.querySelector("#exportSize"),
-  strokeRange: document.querySelector("#strokeRange"),
-  strokeValue: document.querySelector("#strokeValue"),
-  paddingRange: document.querySelector("#paddingRange"),
-  paddingValue: document.querySelector("#paddingValue"),
-  downloadSvg: document.querySelector("#downloadSvg"),
-  downloadPng: document.querySelector("#downloadPng"),
-  downloadWebp: document.querySelector("#downloadWebp"),
-  copySvg: document.querySelector("#copySvg"),
-  copyStatus: document.querySelector("#copyStatus"),
-};
-
-const categoryLabels = new Map([["all", "All"]]);
-categories.forEach((category) => {
-  categoryLabels.set(category, toTitle(category));
-});
-
-function toTitle(value) {
-  return value
-    .split("-")
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(" ");
-}
-
-function prettyName(name) {
-  const cleanName = name.replace(/^\d+-/, "");
-  return cleanName
-    .split("-")
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(" ");
-}
-
-function normalize(value) {
-  return value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-}
-
-function debounce(fn, wait = 120) {
-  let timer;
-  return (...args) => {
-    window.clearTimeout(timer);
-    timer = window.setTimeout(() => fn(...args), wait);
+(() => {
+  const $ = (selector) => document.querySelector(selector);
+  const PAGE_SIZE = 120;
+  const FILE_MODE = window.location.protocol === "file:";
+  const REDUCED_MOTION = window.matchMedia("(prefers-reduced-motion: reduce)");
+  const SMALL_SCREEN = window.matchMedia("(max-width: 900px)");
+  const STYLES = ["all", "line", "solid", "duotone", "bold", "colored", "misc"];
+  const IDEAS = ["heart", "arrow", "cat", "coffee", "rocket", "weather", "github", "music", "pizza", "shopping cart", "robot", "calendar"];
+  const PRESETS = ["#000000", "#FFFFFF", "#026DEA", "#7C3AED", "#DB2777", "#DC2626", "#F2B705", "#16A34A"];
+  const DEFAULT_EDITS = {
+    color: null, weight: 0, padding: 0, rotate: 0, flipX: false, flipY: false,
+    hasBackground: false, background: "#FFD23F", radius: 22, size: 256,
   };
-}
 
-function init() {
-  els.totalCount.textContent = `${icons.length.toLocaleString()} icons`;
-  els.categoryCount.textContent = `${FAMILIES.length - 1} styles`;
-  updateControlValues();
-  renderTabs();
-  bindEvents();
-  applyFilters();
+  const el = {
+    total: $("#totalCount"), search: $("#searchInput"), clear: $("#clearSearch"), ideas: $("#ideas"),
+    styles: $("#styleFilters"), saved: $("#savedToggle"), savedCount: $("#savedCount"),
+    results: $("#resultCount"), hint: $("#searchHint"), tileSize: $("#tileSize"), zip: $("#downloadZip"),
+    scroll: $("#iconScroll"), grid: $("#iconGrid"), more: $("#gridEnd"),
+    empty: $("#emptyState"), emptyTitle: $("#emptyTitle"), emptyText: $("#emptyText"), emptyAction: $("#emptyAction"),
+    editor: $("#editor"), backdrop: $("#backdrop"), closeEditor: $("#closeEditor"),
+    stage: $("#previewStage"), preview: $("#previewImage"), message: $("#previewMessage"), sizes: $("#sizeStrip"),
+    name: $("#selectedName"), meta: $("#selectedMeta"), save: $("#saveIcon"), share: $("#shareIcon"), license: $("#licenseNote"),
+    swatches: $("#swatches"), presets: $("#presets"), colorNote: $("#colorNote"), mix: $("#mixColors"),
+    weight: $("#weightRange"), weightOut: $("#weightValue"), padding: $("#paddingRange"), paddingOut: $("#paddingValue"),
+    rotate: $("#rotateIcon"), flipX: $("#flipX"), flipY: $("#flipY"), size: $("#exportSize"),
+    hasBackground: $("#backgroundToggle"), background: $("#backgroundColor"), radius: $("#radiusRange"), backgroundRow: $("#backgroundRow"),
+    reset: $("#resetEdits"), svg: $("#downloadSvg"), png: $("#downloadPng"), webp: $("#downloadWebp"),
+    copyFormat: $("#copyFormat"), copy: $("#copyCode"), related: $("#related"), relatedBox: $("#relatedBox"),
+    surprise: $("#surprise"), theme: $("#themeToggle"), help: $("#helpButton"), helpDialog: $("#helpDialog"),
+    toast: $("#toast"),
+  };
 
-  if (icons.length) {
-    selectIcon(icons.find((icon) => icon.name.includes("heart") && icon.category === "line") || icons[0]);
+  const store = {
+    read(key, fallback) {
+      try {
+        return JSON.parse(localStorage.getItem(`apiro-${key}`)) ?? fallback;
+      } catch {
+        return fallback;
+      }
+    },
+    write(key, value) {
+      try {
+        localStorage.setItem(`apiro-${key}`, JSON.stringify(value));
+      } catch {
+        // Private browsing or full storage: the page still works, it just forgets
+      }
+    },
+  };
+
+  const savedList = store.read("saved", []);
+  const state = {
+    icons: [], byPath: new Map(), query: "", style: "all", showSaved: false,
+    items: [], shown: 0, selected: null, isChosen: false, model: null, request: 0,
+    colors: {}, edits: { ...DEFAULT_EDITS },
+    saved: new Set(Array.isArray(savedList) ? savedList : []),
+    vocabulary: null,
+  };
+
+  const idOf = (icon) => `${icon.style}/${icon.name}`;
+  const urlOf = (icon) => `freeawesome/${icon.style}/${encodeURIComponent(icon.name)}.svg`;
+  const titleOf = (icon) => IconSearch.prettyName(icon.name);
+  const capital = (word) => word.charAt(0).toUpperCase() + word.slice(1);
+  const count = (number, word) => `${number.toLocaleString()} ${word}${number === 1 ? "" : "s"}`;
+
+  /* ---------- Loading the icon list ---------- */
+
+  function loadList() {
+    el.grid.replaceChildren(...Array.from({ length: 48 }, () => {
+      const ghost = document.createElement("div");
+      ghost.className = "tile is-ghost";
+      return ghost;
+    }));
+    el.empty.hidden = true;
+    if (window.ICON_DATA) return start();
+
+    const script = document.createElement("script");
+    script.src = $("#iconData").href;
+    script.onload = start;
+    script.onerror = () => {
+      script.remove();
+      el.grid.replaceChildren();
+      showEmpty("The icon list did not load", "Check your connection, then try again.", "Try again", loadList);
+    };
+    document.head.append(script);
+    return undefined;
   }
-}
 
-function bindEvents() {
-  const handleSearchInput = debounce((val) => {
-    state.query = normalize(val);
-    state.visible = batchSize;
+  function start() {
+    state.icons = IconSearch.decode(window.ICON_DATA);
+    window.ICON_DATA = null;
+    state.byPath = new Map(state.icons.map((icon) => [idOf(icon), icon]));
+    state.saved = new Set([...state.saved].filter((id) => state.byPath.has(id)));
+    el.total.textContent = count(state.icons.length, "icon");
+
+    const params = new URLSearchParams(window.location.search);
+    state.query = params.get("q") || "";
+    state.style = STYLES.includes(params.get("style")) ? params.get("style") : "all";
+    el.search.value = state.query;
+    if (document.activeElement === document.body && !SMALL_SCREEN.matches) el.search.focus({ preventScroll: true });
+
+    renderStyles();
+    renderSavedCount();
     applyFilters();
-  });
-
-  els.searchInput.addEventListener("input", (event) => {
-    const hasValue = Boolean(event.target.value);
-    if (els.clearSearch) {
-      els.clearSearch.hidden = !hasValue;
-    }
-    handleSearchInput(event.target.value);
-  });
-
-  if (els.clearSearch) {
-    els.clearSearch.addEventListener("click", () => {
-      els.searchInput.value = "";
-      els.clearSearch.hidden = true;
-      state.query = "";
-      state.visible = batchSize;
-      applyFilters();
-      els.searchInput.focus();
-    });
+    const linked = state.byPath.get(params.get("icon"));
+    // Greet each visit with a different icon from the first screen
+    const first = linked || state.items[Math.floor(Math.random() * Math.min(24, state.items.length))];
+    if (first) select(first, { isChosen: Boolean(linked) });
+    prepareSearch(0);
   }
 
-  els.loadMore.addEventListener("click", () => {
-    state.visible += batchSize;
-    renderGrid();
-  });
-
-  const handleColorChange = (val) => {
-    state.colorModified = true;
-    const formatted = val.toUpperCase().replace("#", "");
-    if (els.iconHex && els.iconHex.value.toUpperCase() !== formatted) {
-      els.iconHex.value = formatted;
-    }
-    if (els.iconColor && els.iconColor.value.toUpperCase() !== `#${formatted}`) {
-      els.iconColor.value = `#${formatted}`;
-    }
-    refreshPreview();
-  };
-
-  els.iconColor.addEventListener("input", (e) => {
-    handleColorChange(e.target.value);
-  });
-
-  if (els.iconHex) {
-    els.iconHex.addEventListener("input", (e) => {
-      let val = e.target.value.replace(/[^0-9a-fA-F]/g, "").slice(0, 6);
-      e.target.value = val.toUpperCase();
-      if (val.length === 3 || val.length === 6) {
-        let fullHex = val;
-        if (val.length === 3) {
-          fullHex = val.split("").map((c) => c + c).join("");
-        }
-        handleColorChange(`#${fullHex}`);
-      }
-    });
-
-    els.iconHex.addEventListener("blur", () => {
-      if (state.colorModified && els.iconColor) {
-        const currentVal = els.iconColor.value.toUpperCase().replace("#", "");
-        els.iconHex.value = currentVal;
-      }
-    });
-  }
-  els.strokeRange.addEventListener("input", refreshPreview);
-  els.paddingRange.addEventListener("input", refreshPreview);
-  els.downloadSvg.addEventListener("click", () => downloadSvg());
-  els.downloadPng.addEventListener("click", () => downloadRaster("image/png", "png"));
-  els.downloadWebp.addEventListener("click", () => downloadRaster("image/webp", "webp"));
-  els.copySvg.addEventListener("click", copySvgCode);
-}
-
-function renderTabs() {
-  els.familyTabs.replaceChildren(
-    ...FAMILIES.map((family) => {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.role = "tab";
-      button.textContent = family.name;
-      button.setAttribute("aria-selected", String(family.id === state.family));
-      button.addEventListener("click", () => {
-        state.family = family.id;
-        state.style = "all";
-        state.visible = batchSize;
-        [...els.familyTabs.children].forEach((tab) => {
-          tab.setAttribute("aria-selected", String(tab === button));
-        });
-        renderStyleTabs(family);
-        applyFilters();
-      });
-      return button;
-    }),
-  );
-
-  const activeFamily = FAMILIES.find((f) => f.id === state.family);
-  renderStyleTabs(activeFamily);
-}
-
-function renderStyleTabs(family) {
-  if (!family || !family.styleLabels) {
-    els.styleTabs.classList.add("tabs-hidden");
-    els.styleTabs.classList.remove("tabs-flex");
-    els.styleTabs.innerHTML = "";
-    return;
+  // Get search ready in small steps, so the first keystroke is quick and the page never freezes
+  function prepareSearch(from) {
+    if (from >= state.icons.length) return;
+    IconSearch.prepare(state.icons, from, from + 8000);
+    window.setTimeout(prepareSearch, 16, from + 8000);
   }
 
-  els.styleTabs.classList.remove("tabs-hidden");
-  els.styleTabs.classList.add("tabs-flex");
-  const styles = ["all", ...family.categories];
-  els.styleTabs.replaceChildren(
-    ...styles.map((style) => {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.role = "tab";
-      button.textContent = family.styleLabels[style] || toTitle(style);
-      button.setAttribute("aria-selected", String(style === state.style));
-      button.addEventListener("click", () => {
-        state.style = style;
-        state.visible = batchSize;
-        [...els.styleTabs.children].forEach((tab) => {
-          tab.setAttribute("aria-selected", String(tab === button));
-        });
-        applyFilters();
-      });
-      return button;
-    }),
-  );
-}
+  /* ---------- Search and grid ---------- */
 
-function getActiveLabel() {
-  if (state.family === "all") {
-    return "All styles";
-  }
-  const family = FAMILIES.find((f) => f.id === state.family);
-  return family ? family.name : "All styles";
-}
+  function applyFilters() {
+    let pool = state.icons;
+    if (state.showSaved) pool = [...state.saved].reverse().map((id) => state.byPath.get(id));
+    if (state.style !== "all") pool = pool.filter((icon) => icon.style === state.style);
 
-function applyFilters() {
-  const query = state.query;
-  let candidates = [];
-
-  if (state.family === "all") {
-    candidates = icons;
-  } else {
-    const family = FAMILIES.find((f) => f.id === state.family);
-    if (family) {
-      if (state.style === "all") {
-        candidates = family.categories.flatMap((cat) => categoryIcons.get(cat) || []);
-      } else {
-        candidates = categoryIcons.get(state.style) || [];
-      }
+    const { items, exact } = IconSearch.search(pool, state.query);
+    state.items = items;
+    state.shown = 0;
+    el.grid.replaceChildren();
+    el.scroll.scrollTop = 0;
+    el.clear.hidden = !state.query;
+    el.zip.hidden = !state.showSaved || !items.length;
+    el.results.textContent = `${count(items.length, "icon")}${state.showSaved ? " saved" : ""}`;
+    el.empty.hidden = true;
+    showSuggestion(exact);
+    if (items.length) showMore();
+    else if (state.showSaved && !state.saved.size) {
+      showEmpty("Nothing saved yet", "Press the star on any icon to keep it here.", "Browse all icons", () => setSaved(false));
     } else {
-      candidates = icons;
+      showEmpty(`No icons for "${state.query || capital(state.style)}"`, "Try a shorter or simpler word.", "Clear search and filters", clearAll);
     }
+    syncUrl();
   }
 
-  state.filtered = query ? candidates.filter((icon) => {
-    const cleanName = icon.name.replace(/^\d+-/, "");
-    const searchTarget = normalize(`${cleanName} ${icon.name} ${icon.category}`);
-    return searchTarget.includes(query) || `${cleanName} ${icon.name}`.toLowerCase().includes(query);
-  }) : candidates;
-
-  els.iconScroll.scrollTop = 0;
-  renderGrid();
-}
-
-function renderGrid() {
-  const visibleIcons = state.filtered.slice(0, state.visible);
-  const fragment = document.createDocumentFragment();
-
-  visibleIcons.forEach((icon, index) => {
+  function showSuggestion(exact) {
+    el.hint.replaceChildren();
+    if (!state.query || exact || state.showSaved) return;
+    state.vocabulary ??= IconSearch.buildVocabulary(state.icons);
+    const better = IconSearch.suggest(state.query, state.vocabulary);
+    if (!better) return;
     const button = document.createElement("button");
     button.type = "button";
-    button.className = `icon-card${state.selected?.path === icon.path ? " is-active" : ""}`;
-    button.title = `${prettyName(icon.name)} - ${categoryLabels.get(icon.category)}`;
-    button.dataset.path = icon.path;
-    button.setAttribute("aria-label", button.title);
-    button.addEventListener("click", () => selectIcon(icon));
+    button.className = "link-button";
+    button.textContent = better;
+    button.addEventListener("click", () => setQuery(better));
+    el.hint.append("Did you mean ", button, "?");
+  }
 
-    const img = document.createElement("img");
-    img.src = pathToUrl(icon.path);
-    img.alt = "";
-    img.loading = index < 24 ? "eager" : "lazy";
-    img.fetchPriority = index < 12 ? "high" : "low";
-    img.decoding = "async";
-    img.width = 36;
-    img.height = 36;
+  function showEmpty(title, text, action, onClick) {
+    el.empty.hidden = false;
+    el.emptyTitle.textContent = title;
+    el.emptyText.textContent = text;
+    el.emptyAction.textContent = action;
+    el.emptyAction.onclick = onClick;
+  }
 
+  function makeTile(icon) {
+    const tile = document.createElement("button");
+    tile.type = "button";
+    tile.className = "tile";
+    tile.dataset.id = idOf(icon);
+    tile.tabIndex = -1;
+    tile.title = `${titleOf(icon)} (${capital(icon.style)})`;
+    tile.classList.toggle("is-active", icon === state.selected);
+    tile.classList.toggle("is-saved", state.saved.has(idOf(icon)));
+
+    const image = document.createElement("img");
+    image.src = urlOf(icon);
+    image.alt = "";
+    image.loading = "lazy";
+    image.decoding = "async";
+    image.width = 40;
+    image.height = 40;
     const label = document.createElement("span");
-    label.textContent = icon.name;
-
-    button.append(img, label);
-    fragment.append(button);
-  });
-
-  els.iconGrid.replaceChildren(fragment);
-  els.resultCount.textContent = `${state.filtered.length.toLocaleString()} result${state.filtered.length === 1 ? "" : "s"}`;
-  els.activeCategory.textContent = getActiveLabel();
-  els.loadMore.hidden = state.visible >= state.filtered.length;
-  els.emptyState.hidden = state.filtered.length > 0;
-}
-async function selectIcon(icon) {
-  const requestId = ++state.selectionRequest;
-  state.selected = icon;
-  state.svgText = "";
-  state.colorModified = false;
-  showCopyStatus("");
-  els.selectedName.textContent = prettyName(icon.name);
-  els.selectedPath.textContent = `${categoryLabels.get(icon.category)} / ${icon.name}.svg`;
-  els.previewBox.innerHTML = "<span>Loading...</span>";
-  setDownloadsEnabled(false);
-  updateActiveCard();
-
-  if (window.location.protocol === "file:") {
-    showFileModePreview(icon);
-    return;
+    label.textContent = titleOf(icon);
+    tile.append(image, label);
+    return tile;
   }
 
-  try {
-    const response = await fetch(pathToUrl(icon.path));
-    if (!response.ok) throw new Error(`Could not load ${icon.path}`);
-    const rawSvgText = await response.text();
-    if (requestId !== state.selectionRequest) return;
-    state.svgText = sanitizeAndNormalizeSvg(rawSvgText);
-    renderColorControls();
-    refreshPreview();
-    setDownloadsEnabled(true);
-  } catch (error) {
-    if (requestId !== state.selectionRequest) return;
-    els.previewBox.innerHTML = '<span class="preview-message">Could not load icon. Please try again or refresh the page.</span>';
-    console.error(error);
-  }
-}
-
-function sanitizeAndNormalizeSvg(svgText) {
-  if (!svgText) return "";
-
-  // 1. Convert <style> classes (.cls-1 { fill: #... }) to direct fill/stroke/opacity presentation attributes
-  svgText = convertStyleClassesToAttributes(svgText);
-
-  // 2. Convert rgb(r, g, b) and rgba(r, g, b, a) values in fill/stroke/style to hex format
-  svgText = svgText.replace(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)(?:\s*,\s*[\d.]+)?\s*\)/gi, (match, r, g, b) => {
-    const hexR = Number(r).toString(16).padStart(2, "0");
-    const hexG = Number(g).toString(16).padStart(2, "0");
-    const hexB = Number(b).toString(16).padStart(2, "0");
-    return `#${hexR}${hexG}${hexB}`.toUpperCase();
-  });
-
-  // 3. Convert inline style="..." attributes to native SVG presentation attributes (100% CSP compliant)
-  svgText = convertInlineStylesToPresentationAttributes(svgText);
-
-  // 4. Remove root fill="#000", fill="#000000", fill="black" from root <svg ...> tag
-  const match = svgText.match(/<svg\b([^>]*)>([\s\S]*?)<\/svg>/i);
-  if (!match) return svgText;
-
-  let [, attributes, content] = match;
-
-  // Clean root svg attributes: remove width, height, and root fill/stroke if it's #000 or black
-  attributes = attributes
-    .replace(/\s(width|height)=["'][^"']*["']/g, "")
-    .replace(/\sfill=["'](?:#000|#000000|black|#040000)["']/gi, "")
-    .replace(/\sstroke=["'](?:#000|#000000|black)["']/gi, "");
-
-  if (!attributes.includes("xmlns=")) {
-    attributes = `xmlns="http://www.w3.org/2000/svg" ${attributes}`;
+  function showMore() {
+    if (state.shown >= state.items.length) return;
+    const next = state.items.slice(state.shown, state.shown + PAGE_SIZE);
+    const isFirst = state.shown === 0;
+    el.grid.append(...next.map(makeTile));
+    state.shown += next.length;
+    if (isFirst) el.grid.firstElementChild.tabIndex = 0;
   }
 
-  return `<svg ${attributes.trim()} overflow="visible">${content}</svg>`;
-}
+  function setQuery(value) {
+    el.search.value = value;
+    state.query = value;
+    applyFilters();
+  }
 
-function convertInlineStylesToPresentationAttributes(svgText) {
-  if (!svgText || !svgText.includes("style=")) return svgText;
+  function clearAll() {
+    state.style = "all";
+    state.showSaved = false;
+    el.saved.setAttribute("aria-pressed", "false");
+    renderStyles();
+    setQuery("");
+    el.search.focus();
+  }
 
-  return svgText.replace(/(<[a-zA-Z0-9:-]+\b[^>]*?)\s+style=["']([^"']*)["']([^>]*?>)/gi, (fullMatch, openTag, styleContent, closeTag) => {
-    let extraAttrs = "";
-    const stylePairs = styleContent.split(";");
+  function setSaved(isOn) {
+    state.showSaved = isOn;
+    el.saved.setAttribute("aria-pressed", String(isOn));
+    applyFilters();
+  }
 
-    stylePairs.forEach((pair) => {
-      const parts = pair.split(":");
-      if (parts.length === 2) {
-        const prop = parts[0].trim().toLowerCase();
-        const val = parts[1].trim();
-        if (prop && val && prop !== "forced-color-adjust") {
-          const presProps = [
-            "fill", "stroke", "stroke-width", "stroke-linecap", "stroke-linejoin",
-            "stroke-miterlimit", "stroke-dasharray", "stroke-dashoffset",
-            "fill-opacity", "stroke-opacity", "opacity", "stop-color", "stop-opacity"
-          ];
-          if (presProps.includes(prop)) {
-            if (!openTag.includes(`${prop}=`) && !closeTag.includes(`${prop}=`)) {
-              extraAttrs += ` ${prop}="${val}"`;
-            }
-          }
-        }
-      }
-    });
+  function renderStyles() {
+    el.styles.replaceChildren(...STYLES.map((style) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "chip";
+      button.textContent = capital(style);
+      button.setAttribute("aria-pressed", String(style === state.style));
+      button.addEventListener("click", () => {
+        state.style = style;
+        [...el.styles.children].forEach((other) => other.setAttribute("aria-pressed", String(other === button)));
+        applyFilters();
+      });
+      return button;
+    }));
+  }
 
-    return `${openTag}${extraAttrs} ${closeTag}`.replace(/\s+/g, " ");
-  });
-}
-
-function convertStyleClassesToAttributes(svgText) {
-  if (!svgText || !svgText.includes("<style")) return svgText;
-
-  const classMap = new Map();
-  const styleBlockMatches = svgText.match(/<style[\s\S]*?<\/style>/gi) || [];
-
-  styleBlockMatches.forEach((block) => {
-    const rules = block.match(/\.([a-zA-Z0-9_-]+)\s*\{([^}]+)\}/g) || [];
-    rules.forEach((rule) => {
-      const match = rule.match(/\.([a-zA-Z0-9_-]+)\s*\{([^}]+)\}/);
-      if (match) {
-        const className = match[1];
-        const cssProps = match[2];
-        const propObj = {};
-
-        const fillMatch = cssProps.match(/fill\s*:\s*([^;}\s]+)/i);
-        if (fillMatch) propObj.fill = fillMatch[1];
-
-        const strokeMatch = cssProps.match(/stroke\s*:\s*([^;}\s]+)/i);
-        if (strokeMatch) propObj.stroke = strokeMatch[1];
-
-        const opacityMatch = cssProps.match(/opacity\s*:\s*([^;}\s]+)/i);
-        if (opacityMatch) propObj.opacity = opacityMatch[1];
-
-        classMap.set(className, propObj);
-      }
-    });
-  });
-
-  if (classMap.size === 0) return svgText;
-
-  let cleanSvg = svgText.replace(/<style[\s\S]*?<\/style>/gi, "");
-
-  cleanSvg = cleanSvg.replace(/<([a-zA-Z0-9:-]+)\s+([^>]*?)class=["']([^"']+)["']([^>]*?)>/gi, (fullMatch, tagName, beforeAttrs, classList, afterAttrs) => {
-    const classes = classList.split(/\s+/);
-    let extraAttrs = "";
-    let remainingClasses = [];
-
-    classes.forEach((cls) => {
-      if (classMap.has(cls)) {
-        const props = classMap.get(cls);
-        if (props.fill && !beforeAttrs.includes("fill=") && !afterAttrs.includes("fill=")) {
-          extraAttrs += ` fill="${props.fill}"`;
-        }
-        if (props.stroke && !beforeAttrs.includes("stroke=") && !afterAttrs.includes("stroke=")) {
-          extraAttrs += ` stroke="${props.stroke}"`;
-        }
-        if (props.opacity && !beforeAttrs.includes("opacity=") && !afterAttrs.includes("opacity=")) {
-          extraAttrs += ` opacity="${props.opacity}"`;
-        }
-      } else {
-        remainingClasses.push(cls);
-      }
-    });
-
-    const classAttr = remainingClasses.length > 0 ? ` class="${remainingClasses.join(" ")}"` : "";
-    return `<${tagName} ${beforeAttrs.trim()}${classAttr}${extraAttrs} ${afterAttrs.trim()}>`.replace(/\s+/g, " ");
-  });
-
-  return cleanSvg;
-}
-
-function normalizeColorHex(col) {
-  if (!col) return "";
-  col = col.trim().toLowerCase();
-  if (col === "none" || col === "currentcolor" || col === "transparent" || col === "#00000000" || col.startsWith("url(")) return "";
-  if (col.startsWith("#")) {
-    if (col.length === 4) {
-      return ("#" + col[1] + col[1] + col[2] + col[2] + col[3] + col[3]).toUpperCase();
+  function moveInGrid(event) {
+    const tiles = [...el.grid.children];
+    const index = tiles.indexOf(document.activeElement);
+    if (index < 0) return;
+    const columns = getComputedStyle(el.grid).gridTemplateColumns.split(" ").length;
+    const steps = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: columns, ArrowUp: -columns, Home: -index, End: tiles.length - 1 - index };
+    const step = steps[event.key];
+    if (step === undefined) return;
+    event.preventDefault();
+    if (event.key === "ArrowUp" && index < columns) {
+      el.search.focus();
+      return;
     }
-    if (col.length === 7) return col.toUpperCase();
-    if (col.length === 9) return col.slice(0, 7).toUpperCase();
+    if (index + step >= tiles.length) showMore();
+    const target = el.grid.children[Math.min(index + step, el.grid.children.length - 1)];
+    focusTile(target);
   }
-  const rgbMatch = col.match(/^rgba?\((\d+),\s*(\d+),\s*(\d+)/i);
-  if (rgbMatch) {
-    const r = Number(rgbMatch[1]).toString(16).padStart(2, "0");
-    const g = Number(rgbMatch[2]).toString(16).padStart(2, "0");
-    const b = Number(rgbMatch[3]).toString(16).padStart(2, "0");
-    return `#${r}${g}${b}`.toUpperCase();
+
+  function focusTile(tile) {
+    if (!tile) return;
+    el.grid.querySelector('[tabindex="0"]')?.setAttribute("tabindex", "-1");
+    tile.tabIndex = 0;
+    tile.focus();
   }
-  return "";
-}
 
-function extractSvgColors(svgText) {
-  if (!svgText) return [];
-  const colorSet = new Set();
+  /* ---------- Editor ---------- */
 
-  const fillMatches = svgText.match(/fill=["']([^"']+)["']/gi) || [];
-  fillMatches.forEach((m) => {
-    const val = m.replace(/fill=["']/i, "").replace(/["']$/, "");
-    const hex = normalizeColorHex(val);
-    if (hex) colorSet.add(hex);
-  });
+  async function select(icon, { isChosen = true } = {}) {
+    const request = ++state.request;
+    state.selected = icon;
+    state.isChosen = isChosen;
+    state.model = null;
+    state.colors = {};
+    el.name.textContent = titleOf(icon);
+    el.meta.textContent = `${capital(icon.style)} style`;
+    el.license.hidden = true;
+    el.message.hidden = true;
+    el.grid.querySelector(".is-active")?.classList.remove("is-active");
+    el.grid.querySelector(`[data-id="${CSS.escape(idOf(icon))}"]`)?.classList.add("is-active");
+    renderSaveButton();
+    setReady(false);
+    if (isChosen) openEditor();
+    syncUrl();
+    window.setTimeout(() => request === state.request && renderRelated(icon), 60);
 
-  const strokeMatches = svgText.match(/stroke=["']([^"']+)["']/gi) || [];
-  strokeMatches.forEach((m) => {
-    const val = m.replace(/stroke=["']/i, "").replace(/["']$/, "");
-    const hex = normalizeColorHex(val);
-    if (hex) colorSet.add(hex);
-  });
+    if (FILE_MODE) {
+      el.preview.src = urlOf(icon);
+      showMessage("Preview only. Open start-icon-shelf.bat to edit and download icons.");
+      return;
+    }
+    try {
+      const response = await fetch(urlOf(icon));
+      if (!response.ok) throw new Error(`The server answered ${response.status}.`);
+      const model = SvgEngine.parse(await response.text());
+      if (request !== state.request) return;
+      state.model = model;
+      el.license.hidden = !/commercial license/i.test(model.license);
+      renderSwatches();
+      setReady(true);
+      refresh();
+      if (!REDUCED_MOTION.matches) {
+        el.preview.animate([{ transform: "scale(.8)" }, { transform: "scale(1.05)" }, { transform: "scale(1)" }], { duration: 220, easing: "ease-out" });
+      }
+    } catch (error) {
+      if (request !== state.request) return;
+      console.error(error);
+      el.preview.removeAttribute("src");
+      showMessage("This icon did not load. Check your connection and select it again.");
+    }
+  }
 
-  const styleMatches = svgText.match(/style=["']([^"']+)["']/gi) || [];
-  styleMatches.forEach((m) => {
-    const styleStr = m.replace(/style=["']/i, "").replace(/["']$/, "");
-    const subFills = styleStr.match(/fill\s*:\s*([^;"]+)/gi) || [];
-    subFills.forEach((f) => {
-      const val = f.replace(/fill\s*:\s*/i, "").trim();
-      const hex = normalizeColorHex(val);
-      if (hex) colorSet.add(hex);
+  function showMessage(text) {
+    el.message.textContent = text;
+    el.message.hidden = false;
+  }
+
+  function setReady(isReady) {
+    [el.svg, el.png, el.webp, el.copy, el.mix].forEach((button) => {
+      button.disabled = !isReady;
     });
-    const subStrokes = styleStr.match(/stroke\s*:\s*([^;"]+)/gi) || [];
-    subStrokes.forEach((s) => {
-      const val = s.replace(/stroke\s*:\s*/i, "").trim();
-      const hex = normalizeColorHex(val);
-      if (hex) colorSet.add(hex);
+  }
+
+  // Colours for one icon: a single-colour icon follows the chosen colour, others map each colour
+  function colorsFor(model, colors) {
+    if (model.palette.length !== 1) return colors;
+    return state.edits.color ? { [model.palette[0]]: state.edits.color } : {};
+  }
+
+  function renderIcon(model, icon, extra = {}) {
+    const { edits } = state;
+    return SvgEngine.render(model, {
+      ...edits,
+      colors: colorsFor(model, extra.colors ?? state.colors),
+      padding: edits.padding / 100,
+      background: edits.hasBackground ? { color: edits.background, radius: edits.radius / 100 } : null,
+      idPrefix: `i${icon.name.match(/^\d{6}/)?.[0] ?? IconSearch.normalize(icon.name).replace(/ /g, "-")}`,
+      ...extra.edits,
     });
-  });
+  }
 
-  const styleBlockMatches = svgText.match(/<style[\s\S]*?<\/style>/gi) || [];
-  styleBlockMatches.forEach((block) => {
-    const subFills = block.match(/fill\s*:\s*([^;}\s]+)/gi) || [];
-    subFills.forEach((f) => {
-      const val = f.replace(/fill\s*:\s*/i, "").trim();
-      const hex = normalizeColorHex(val);
-      if (hex) colorSet.add(hex);
+  function refresh() {
+    const { edits } = state;
+    el.weightOut.textContent = edits.weight > 0 ? `+${edits.weight}` : String(edits.weight);
+    el.paddingOut.textContent = `${edits.padding}%`;
+    el.weight.value = edits.weight;
+    el.padding.value = edits.padding;
+    el.size.value = edits.size;
+    el.background.value = edits.background.toLowerCase();
+    el.radius.value = edits.radius;
+    el.hasBackground.checked = edits.hasBackground;
+    el.backgroundRow.hidden = !edits.hasBackground;
+    el.flipX.setAttribute("aria-pressed", String(edits.flipX));
+    el.flipY.setAttribute("aria-pressed", String(edits.flipY));
+    const isEdited = Object.keys(state.colors).length > 0
+      || Object.keys(DEFAULT_EDITS).some((key) => key !== "size" && edits[key] !== DEFAULT_EDITS[key]);
+    el.reset.hidden = !isEdited;
+    if (!state.model) return;
+
+    const svg = renderIcon(state.model, state.selected);
+    const uri = SvgEngine.toDataUri(svg);
+    el.preview.src = uri;
+    el.preview.alt = titleOf(state.selected);
+    [...el.sizes.querySelectorAll("img")].forEach((image) => {
+      image.src = uri;
     });
-    const subStrokes = block.match(/stroke\s*:\s*([^;}\s]+)/gi) || [];
-    subStrokes.forEach((s) => {
-      const val = s.replace(/stroke\s*:\s*/i, "").trim();
-      const hex = normalizeColorHex(val);
-      if (hex) colorSet.add(hex);
+  }
+
+  function makeSwatch(value, label, onInput) {
+    const input = document.createElement("input");
+    input.type = "color";
+    input.className = "swatch";
+    input.value = value.toLowerCase();
+    input.title = label;
+    input.setAttribute("aria-label", label);
+    input.addEventListener("input", () => onInput(input.value.toUpperCase()));
+    return input;
+  }
+
+  function renderSwatches() {
+    const { palette } = state.model;
+    const isSingle = palette.length === 1;
+    const LIMIT = 24;
+    el.presets.hidden = !isSingle;
+    el.mix.hidden = !palette.length;
+    el.colorNote.textContent = palette.length === 0
+      ? "This icon has no plain colors to change."
+      : palette.length > LIMIT ? `Showing the ${LIMIT} most used of ${palette.length} colors.` : "";
+
+    if (isSingle) {
+      const input = makeSwatch(state.edits.color || palette[0], "Icon color", (value) => {
+        state.edits.color = value;
+        renderPresets();
+        refresh();
+      });
+      el.swatches.replaceChildren(input);
+      renderPresets();
+    } else {
+      el.swatches.replaceChildren(...palette.slice(0, LIMIT).map((original, index) => makeSwatch(
+        state.colors[original] || original,
+        `Color ${index + 1}, originally ${original}`,
+        (value) => {
+          state.colors[original] = value;
+          refresh();
+        },
+      )));
+    }
+  }
+
+  function renderPresets() {
+    const current = state.edits.color || state.model?.palette[0];
+    el.presets.replaceChildren(...PRESETS.map((color) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "preset";
+      button.style.setProperty("--swatch", color);
+      button.title = color;
+      button.setAttribute("aria-label", `Use color ${color}`);
+      button.setAttribute("aria-pressed", String(color === current));
+      button.addEventListener("click", () => {
+        state.edits.color = color;
+        renderSwatches();
+        refresh();
+        el.presets.querySelector('[aria-pressed="true"]')?.focus();
+      });
+      return button;
+    }));
+  }
+
+  // Turns every colour by the same random amount, so shades stay in step with each other
+  function mixColors() {
+    if (!state.model) return;
+    const turn = 40 + Math.random() * 280;
+    const spin = (hex) => {
+      const [r, g, b] = [1, 3, 5].map((start) => parseInt(hex.slice(start, start + 2), 16) / 255);
+      const [max, min] = [Math.max(r, g, b), Math.min(r, g, b)];
+      const light = (max + min) / 2;
+      const range = max - min;
+      if (range < 0.06) return hex;
+      const saturation = range / (1 - Math.abs(2 * light - 1));
+      const sector = max === r ? ((g - b) / range + 6) % 6 : max === g ? (b - r) / range + 2 : (r - g) / range + 4;
+      return SvgEngine.parseColor(`hsl(${(sector * 60 + turn) % 360} ${saturation * 100}% ${light * 100}%)`).hex;
+    };
+    if (state.model.palette.length === 1) {
+      state.edits.color = SvgEngine.parseColor(`hsl(${Math.random() * 360} 80% 45%)`).hex;
+    } else {
+      state.model.palette.forEach((original) => {
+        state.colors[original] = spin(state.colors[original] || original);
+      });
+    }
+    renderSwatches();
+    refresh();
+  }
+
+  function resetEdits() {
+    state.edits = { ...DEFAULT_EDITS, size: state.edits.size };
+    state.colors = {};
+    if (state.model) renderSwatches();
+    refresh();
+  }
+
+  function renderRelated(icon) {
+    const words = IconSearch.normalize(titleOf(icon)).split(" ").filter((word) => word.length > 2 && !/^\d+$/.test(word));
+    const matches = words.length ? IconSearch.search(state.icons, words.slice(0, 2).join(" ")).items : [];
+    const others = matches.filter((other) => other !== icon).slice(0, 12);
+    el.relatedBox.hidden = !others.length;
+    el.related.replaceChildren(...others.map((other) => {
+      const tile = makeTile(other);
+      tile.tabIndex = 0;
+      tile.setAttribute("aria-label", tile.title);
+      return tile;
+    }));
+  }
+
+  // On small screens the editor is a sheet that slides over the grid
+  function openEditor() {
+    if (!SMALL_SCREEN.matches || el.editor.classList.contains("is-open")) return;
+    el.editor.classList.add("is-open");
+    el.backdrop.hidden = false;
+    setPageInert(true);
+    el.closeEditor.focus({ preventScroll: true });
+  }
+
+  function setPageInert(isInert) {
+    $("#browser").inert = isInert;
+    $("#topbar").inert = isInert;
+  }
+
+  function closeEditor() {
+    if (!el.editor.classList.contains("is-open")) return;
+    el.editor.classList.remove("is-open");
+    el.backdrop.hidden = true;
+    setPageInert(false);
+    const tile = state.selected && el.grid.querySelector(`[data-id="${CSS.escape(idOf(state.selected))}"]`);
+    if (tile) focusTile(tile);
+  }
+
+  /* ---------- Saved icons ---------- */
+
+  function toggleSaved() {
+    if (!state.selected) return;
+    const id = idOf(state.selected);
+    const isSaved = !state.saved.has(id);
+    if (isSaved) state.saved.add(id);
+    else state.saved.delete(id);
+    store.write("saved", [...state.saved]);
+    document.querySelectorAll(`.tile[data-id="${CSS.escape(id)}"]`).forEach((tile) => tile.classList.toggle("is-saved", isSaved));
+    renderSaveButton();
+    renderSavedCount();
+    if (state.showSaved) applyFilters();
+    toast(isSaved ? "Saved" : "Removed from saved");
+    if (isSaved) burst(el.save);
+  }
+
+  function renderSaveButton() {
+    const isSaved = Boolean(state.selected) && state.saved.has(idOf(state.selected));
+    el.save.setAttribute("aria-pressed", String(isSaved));
+    el.save.title = isSaved ? "Remove from saved (S)" : "Save this icon (S)";
+  }
+
+  function renderSavedCount() {
+    el.savedCount.textContent = state.saved.size.toLocaleString();
+  }
+
+  async function downloadZip() {
+    const queue = [...state.items];
+    const total = queue.length;
+    const files = [];
+    const names = new Set();
+    let failed = 0;
+    el.zip.disabled = true;
+    const work = async () => {
+      while (queue.length) {
+        const icon = queue.shift();
+        try {
+          const response = await fetch(urlOf(icon));
+          if (!response.ok) throw new Error(`The server answered ${response.status}.`);
+          const text = renderIcon(SvgEngine.parse(await response.text()), icon, { colors: {} });
+          let name = fileName(icon, "svg");
+          for (let copy = 2; names.has(name); copy += 1) name = fileName(icon, "svg", `-${copy}`);
+          names.add(name);
+          files.push({ name, text });
+        } catch (error) {
+          failed += 1;
+          console.error(idOf(icon), error);
+        }
+        el.zip.textContent = `Packing ${files.length + failed} of ${total}`;
+      }
+    };
+    await Promise.all(Array.from({ length: 6 }, work));
+    el.zip.textContent = "Download ZIP";
+    el.zip.disabled = false;
+    if (!files.length) {
+      toast("The icons did not load. Check your connection and try again.");
+      return;
+    }
+    saveFile(new Blob([makeZip(files)], { type: "application/zip" }), "apiro-icons.zip");
+    toast(failed ? `${count(files.length, "icon")} downloaded, ${failed} did not load` : `${count(files.length, "icon")} downloaded`);
+  }
+
+  /* ---------- Export ---------- */
+
+  function fileName(icon, extension, suffix = "") {
+    const slug = IconSearch.normalize(titleOf(icon)).replace(/ /g, "-").slice(0, 60) || icon.name;
+    return `${slug}-${icon.style}${suffix}.${extension}`;
+  }
+
+  function saveFile(blob, name) {
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = name;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+  }
+
+  async function download(type, button) {
+    if (!state.model) return;
+    const icon = state.selected;
+    const svg = renderIcon(state.model, icon);
+    try {
+      const blob = type === "svg"
+        ? new Blob([svg], { type: "image/svg+xml" })
+        : await SvgEngine.toRaster(svg, state.edits.size, `image/${type}`);
+      saveFile(blob, fileName(icon, type));
+      toast(`${type.toUpperCase()} downloaded`);
+      burst(button);
+    } catch (error) {
+      console.error(error);
+      toast(error.message.startsWith("This browser") ? error.message : `The ${type.toUpperCase()} could not be created. Try the SVG instead.`);
+    }
+  }
+
+  function codeFor(format) {
+    const icon = state.selected;
+    const isPlain = state.model.palette.length === 1 && !state.edits.color;
+    const words = IconSearch.normalize(titleOf(icon)).split(" ").filter(Boolean);
+    // Code follows the text colour of the page unless a colour was picked
+    const svg = (size) => renderIcon(state.model, icon, { edits: { useCurrentColor: isPlain, size } });
+    if (format === "svg") return svg(24);
+    if (format === "react") {
+      const component = words.map(capital).join("").replace(/^(?=\d)/, "Icon");
+      return SvgEngine.toReact(svg(24), component.slice(0, 50) || "Icon");
+    }
+    const uri = SvgEngine.toDataUri(renderIcon(state.model, icon));
+    if (format === "uri") return uri;
+    const { size } = state.edits;
+    const quoted = `url("${uri.replace(/'/g, "%27")}")`;
+    const paint = isPlain
+      ? `  background: currentColor;\n  mask: ${quoted} center / contain no-repeat;\n`
+      : `  background: ${quoted} center / contain no-repeat;\n`;
+    return `.icon-${words.join("-").slice(0, 50) || "custom"} {\n  display: inline-block;\n  width: ${size}px;\n  height: ${size}px;\n${paint}}\n`;
+  }
+
+  async function copy() {
+    if (!state.model) return;
+    const format = el.copyFormat.value;
+    try {
+      if (format === "png") {
+        // Safari only allows this when the clipboard receives the unfinished image straight away
+        const png = SvgEngine.toRaster(renderIcon(state.model, state.selected), state.edits.size, "image/png");
+        await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
+      } else {
+        await copyText(codeFor(format));
+      }
+      toast(`${el.copyFormat.selectedOptions[0].textContent} copied`);
+      burst(el.copy);
+    } catch (error) {
+      console.error(error);
+      toast(format === "png" ? "This browser cannot copy images. Download the PNG instead." : "The browser blocked copying. Download the SVG instead.");
+    }
+  }
+
+  async function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+      return;
+    }
+    const area = document.createElement("textarea");
+    area.value = text;
+    area.className = "offscreen";
+    document.body.append(area);
+    area.select();
+    const isCopied = document.execCommand("copy");
+    area.remove();
+    if (!isCopied) throw new Error("Copying was blocked");
+  }
+
+  async function shareLink() {
+    const url = `${window.location.origin}${window.location.pathname}?icon=${encodeURIComponent(idOf(state.selected)).replace(/%2F/g, "/")}`;
+    try {
+      if (navigator.share && SMALL_SCREEN.matches) await navigator.share({ title: `${titleOf(state.selected)} icon`, url });
+      else {
+        await copyText(url);
+        toast("Link copied");
+      }
+    } catch (error) {
+      if (error.name !== "AbortError") toast("The browser blocked copying the link.");
+    }
+  }
+
+  function syncUrl() {
+    if (FILE_MODE) return;
+    const params = new URLSearchParams();
+    if (state.query) params.set("q", state.query);
+    if (state.style !== "all") params.set("style", state.style);
+    if (state.isChosen) params.set("icon", idOf(state.selected));
+    const text = params.toString().replace(/%2F/g, "/");
+    window.clearTimeout(syncUrl.timer);
+    // Browsers limit how often the address may change, so wait for typing to settle
+    syncUrl.timer = window.setTimeout(() => {
+      window.history.replaceState(null, "", text ? `?${text}` : window.location.pathname);
+      document.title = state.query ? `${state.query} icons | Apiro Free Icon Picker` : "Apiro Free Icon Picker";
+    }, 250);
+  }
+
+  /* ---------- Fun ---------- */
+
+  function surprise() {
+    const pool = state.items.length ? state.items : state.icons;
+    if (!pool.length) return;
+    select(pool[Math.floor(Math.random() * pool.length)]);
+    if (REDUCED_MOTION.matches) return;
+    el.surprise.querySelector("svg").animate(
+      [{ transform: "rotate(0) scale(1)" }, { transform: "rotate(200deg) scale(1.3)" }, { transform: "rotate(360deg) scale(1)" }],
+      { duration: 450, easing: "ease-out" },
+    );
+  }
+
+  // Little copies of the icon fly out of the button that was pressed
+  function burst(origin) {
+    if (REDUCED_MOTION.matches || !el.preview.src) return;
+    const box = origin.getBoundingClientRect();
+    for (let index = 0; index < 9; index += 1) {
+      const bit = document.createElement("img");
+      bit.src = el.preview.src;
+      bit.alt = "";
+      bit.className = "confetti";
+      bit.style.left = `${box.left + box.width / 2 - 11}px`;
+      bit.style.top = `${box.top + box.height / 2 - 11}px`;
+      document.body.append(bit);
+      const angle = (Math.PI * (index + 0.5)) / 9;
+      const reach = 70 + Math.random() * 70;
+      const x = Math.cos(angle) * reach;
+      const y = -Math.sin(angle) * reach;
+      bit.animate([
+        { transform: "translate(0, 0) scale(.4)", opacity: 1 },
+        { transform: `translate(${x}px, ${y}px) rotate(${x * 2}deg) scale(1)`, opacity: 1, offset: 0.55 },
+        { transform: `translate(${x * 1.2}px, ${y + 90}px) rotate(${x * 4}deg) scale(.7)`, opacity: 0 },
+      ], { duration: 800, easing: "cubic-bezier(.2,.7,.4,1)" }).finished.finally(() => bit.remove());
+    }
+  }
+
+  function toast(message) {
+    el.toast.textContent = message;
+    el.toast.classList.add("is-visible");
+    window.clearTimeout(toast.timer);
+    toast.timer = window.setTimeout(() => el.toast.classList.remove("is-visible"), 2600);
+  }
+
+  function toggleTheme() {
+    const systemIsDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+    const current = document.documentElement.dataset.theme || (systemIsDark ? "dark" : "light");
+    const next = current === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    store.write("theme", next);
+  }
+
+  /* ---------- Events ---------- */
+
+  function bind() {
+    let typing;
+    el.search.addEventListener("input", () => {
+      window.clearTimeout(typing);
+      typing = window.setTimeout(() => {
+        state.query = el.search.value.trim();
+        applyFilters();
+      }, 90);
     });
-    const hexes = block.match(/#([0-9a-fA-F]{3,8})\b/g) || [];
-    hexes.forEach((h) => {
-      const hex = normalizeColorHex(h);
-      if (hex) colorSet.add(hex);
+    el.search.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowDown" || event.key === "Enter") {
+        const first = el.grid.querySelector("button.tile");
+        if (!first) return;
+        event.preventDefault();
+        focusTile(first);
+      } else if (event.key === "Escape" && el.search.value) {
+        event.stopPropagation();
+        setQuery("");
+      }
     });
-  });
-
-  return Array.from(colorSet);
-}
-
-function renderColorControls() {
-  if (!els.colorControlsContainer) return;
-
-  const detectedColors = extractSvgColors(state.svgText);
-
-  if (detectedColors.length > 1) {
-    state.isMultiColor = true;
-    state.iconColors = detectedColors.slice(0, 16).map((orig) => ({
-      original: orig,
-      current: orig,
+    el.clear.addEventListener("click", () => {
+      setQuery("");
+      el.search.focus();
+    });
+    el.ideas.append(...IDEAS.map((idea) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "link-button";
+      button.textContent = idea;
+      button.addEventListener("click", () => setQuery(idea));
+      return button;
     }));
 
-    const container = document.createElement("div");
-    container.className = "color-controls-wrapper multi-color-wrapper";
+    el.saved.addEventListener("click", () => setSaved(!state.showSaved));
+    el.zip.addEventListener("click", downloadZip);
+    const openTile = (event) => {
+      const tile = event.target.closest("button.tile");
+      const icon = tile && state.byPath.get(tile.dataset.id);
+      if (!icon) return;
+      if (tile.parentElement === el.grid) focusTile(tile);
+      select(icon);
+    };
+    el.grid.addEventListener("click", openTile);
+    el.related.addEventListener("click", openTile);
+    el.grid.addEventListener("keydown", moveInGrid);
+    // One quiet retry for icons that fail on a shaky connection
+    el.scroll.addEventListener("error", ({ target }) => {
+      if (target.tagName !== "IMG" || target.dataset.retried) {
+        target.closest?.(".tile")?.classList.add("is-broken");
+        return;
+      }
+      target.dataset.retried = "yes";
+      window.setTimeout(() => {
+        target.loading = "eager";
+        target.src = `${target.src}?retry`;
+      }, 800);
+    }, true);
+    new IntersectionObserver((entries) => entries.some((entry) => entry.isIntersecting) && showMore(), {
+      root: el.scroll, rootMargin: "600px",
+    }).observe(el.more);
 
-    const header = document.createElement("div");
-    header.className = "color-controls-header";
-    header.innerHTML = `
-      <span class="color-label-text">Icon colors (${state.iconColors.length} layers)</span>
-      <button type="button" class="reset-colors-btn" title="Reset to original colors">Reset</button>
-    `;
+    el.tileSize.value = store.read("tile-size", 92);
+    const applyTileSize = () => el.grid.style.setProperty("--tile", `${el.tileSize.value}px`);
+    applyTileSize();
+    el.tileSize.addEventListener("input", applyTileSize);
+    el.tileSize.addEventListener("change", () => store.write("tile-size", Number(el.tileSize.value)));
 
-    const resetBtn = header.querySelector(".reset-colors-btn");
-    resetBtn.addEventListener("click", () => {
-      state.iconColors.forEach((layer) => {
-        layer.current = layer.original;
-      });
-      state.colorModified = false;
-      renderColorControls();
-      refreshPreview();
+    const edit = (element, key, read) => element.addEventListener("input", () => {
+      state.edits[key] = read(element);
+      refresh();
     });
-
-    const palette = document.createElement("div");
-    palette.className = "color-swatch-palette";
-
-    state.iconColors.forEach((layer, index) => {
-      const colorInput = document.createElement("input");
-      colorInput.type = "color";
-      colorInput.className = "color-swatch-picker square-swatch";
-      colorInput.value = layer.current;
-      colorInput.title = `Layer ${index + 1} (${layer.current})`;
-
-      colorInput.addEventListener("input", (e) => {
-        state.colorModified = true;
-        layer.current = e.target.value.toUpperCase();
-        colorInput.title = `Layer ${index + 1} (${layer.current})`;
-        refreshPreview();
-      });
-
-      palette.append(colorInput);
+    edit(el.weight, "weight", (input) => Number(input.value));
+    edit(el.padding, "padding", (input) => Number(input.value));
+    edit(el.size, "size", (input) => Number(input.value));
+    edit(el.radius, "radius", (input) => Number(input.value));
+    edit(el.background, "background", (input) => input.value.toUpperCase());
+    edit(el.hasBackground, "hasBackground", (input) => input.checked);
+    el.rotate.addEventListener("click", () => {
+      state.edits.rotate = (state.edits.rotate + 90) % 360;
+      refresh();
     });
+    [["flipX", el.flipX], ["flipY", el.flipY]].forEach(([key, button]) => button.addEventListener("click", () => {
+      state.edits[key] = !state.edits[key];
+      refresh();
+    }));
+    el.mix.addEventListener("click", mixColors);
+    el.reset.addEventListener("click", resetEdits);
+    document.querySelectorAll('input[name="stage"]').forEach((input) => input.addEventListener("change", () => {
+      el.stage.dataset.stage = input.value;
+    }));
 
-    container.append(header, palette);
-    els.colorControlsContainer.replaceChildren(container);
-  } else {
-    state.isMultiColor = false;
-    let defaultColor = "#0F172A";
-    if (detectedColors[0] && /^#[0-9A-F]{6}$/i.test(detectedColors[0])) {
-      defaultColor = detectedColors[0];
-    } else if (state.iconColors[0] && /^#[0-9A-F]{6}$/i.test(state.iconColors[0].current)) {
-      defaultColor = state.iconColors[0].current;
-    }
-    state.iconColors = [{ original: defaultColor, current: defaultColor }];
+    el.svg.addEventListener("click", () => download("svg", el.svg));
+    el.png.addEventListener("click", () => download("png", el.png));
+    el.webp.addEventListener("click", () => download("webp", el.webp));
+    el.copy.addEventListener("click", copy);
+    el.copyFormat.value = store.read("copy-format", "svg");
+    if (!el.copyFormat.value) el.copyFormat.value = "svg";
+    el.copyFormat.addEventListener("change", () => store.write("copy-format", el.copyFormat.value));
+    el.save.addEventListener("click", toggleSaved);
+    el.share.addEventListener("click", shareLink);
 
-    const wrapper = document.createElement("div");
-    wrapper.className = "color-control-wrapper";
-
-    const labelSpan = document.createElement("span");
-    labelSpan.className = "color-label-text";
-    labelSpan.textContent = "Icon color";
-
-    const colorInput = document.createElement("input");
-    colorInput.id = "iconColor";
-    colorInput.type = "color";
-    colorInput.className = "color-swatch-picker square-swatch";
-    colorInput.value = defaultColor;
-    colorInput.title = `Icon color (${defaultColor})`;
-
-    colorInput.addEventListener("input", (e) => {
-      state.colorModified = true;
-      state.iconColors[0].current = e.target.value.toUpperCase();
-      colorInput.title = `Icon color (${state.iconColors[0].current})`;
-      refreshPreview();
+    el.surprise.addEventListener("click", surprise);
+    el.theme.addEventListener("click", toggleTheme);
+    el.help.addEventListener("click", () => el.helpDialog.showModal());
+    el.helpDialog.addEventListener("click", (event) => {
+      if (event.target === el.helpDialog) el.helpDialog.close();
     });
+    el.closeEditor.addEventListener("click", closeEditor);
+    el.backdrop.addEventListener("click", closeEditor);
+    SMALL_SCREEN.addEventListener("change", closeEditor);
 
-    wrapper.append(labelSpan, colorInput);
-    els.iconColor = colorInput;
-    els.colorControlsContainer.replaceChildren(wrapper);
+    document.addEventListener("keydown", onShortcut);
   }
-}
 
-function updateActiveCard() {
-  [...els.iconGrid.children].forEach((card) => {
-    card.classList.toggle("is-active", card.dataset.path === state.selected?.path);
-  });
-}
-
-function pathToUrl(path) {
-  return path.split("/").map((part) => encodeURIComponent(part)).join("/");
-}
-
-function showFileModePreview(icon) {
-  els.previewBox.style.setProperty("--preview-padding", `${Number(els.paddingRange.value) / 4}%`);
-  els.previewBox.innerHTML = "";
-
-  const img = document.createElement("img");
-  img.src = pathToUrl(icon.path);
-  img.alt = prettyName(icon.name);
-  img.className = "file-preview";
-
-  const message = document.createElement("span");
-  message.className = "preview-message";
-  message.textContent = "Preview only in file mode. Use start-icon-shelf.bat for color edits and downloads.";
-
-  els.previewBox.append(img, message);
-}
-
-function setDownloadsEnabled(enabled) {
-  els.downloadSvg.disabled = !enabled;
-  els.downloadPng.disabled = !enabled;
-  els.downloadWebp.disabled = !enabled;
-  els.copySvg.disabled = !enabled;
-}
-
-function editedSvg() {
-  if (!state.svgText) return "";
-  const weight = Number(els.strokeRange.value);
-
-  const detectedColors = extractSvgColors(state.svgText);
-  const isMultiColor = state.isMultiColor || detectedColors.length > 1 || (state.selected && (state.selected.category === "colored" || (state.selected.path && state.selected.path.includes("/colored/"))));
-  const primaryColor = state.iconColors[0] ? state.iconColors[0].current : "#0F172A";
-
-  // Clean up BOM and comments from the whole SVG string
-  let svg = state.svgText
-    .replace(/^\uFEFF/, "")
-    .replace(/<!--[\s\S]*?-->/g, "");
-
-  const match = svg.match(/<svg\b([^>]*)>([\s\S]*?)<\/svg>/i);
-  if (!match) return svg;
-
-  let [, attributes, content] = match;
-
-  // Remove width/height from root attributes
-  attributes = attributes.replace(/\s(width|height)=["'][^"']*["']/g, "");
-
-  const isStroke = state.svgText.includes("stroke=") && !state.svgText.includes('stroke="none"') && !state.svgText.includes("stroke='none'");
-
-  if (state.colorModified) {
-    if (isMultiColor) {
-      // Multi-color mode: replace each original color with its updated current color
-      state.iconColors.forEach(({ original, current }) => {
-        if (original && current && original.toUpperCase() !== current.toUpperCase()) {
-          const origEscaped = original.replace("#", "");
-          const hexRegex = new RegExp(`(#${origEscaped})`, "gi");
-          content = content.replace(hexRegex, current);
-        }
-      });
-    } else {
-      // Single-color mode: update inner elements to apply primaryColor across all fills and strokes
-      attributes = attributes.replace(/\s(fill|stroke)=["'](?!none["'])[^"']*["']/g, "");
-      content = content
-        .replace(/\sfill=["'](?!none["']|transparent["']|#00000000["'])[^"']*["']/gi, ` fill="${primaryColor}"`)
-        .replace(/\sstroke=["'](?!none["']|transparent["'])[^"']*["']/gi, ` stroke="${primaryColor}"`)
-        // Convert any inline style fill/stroke to presentation attributes — never re-introduce style=""
-        .replace(/\sstyle=["']([^"']*)["']/gi, (fullMatch, styleContent) => {
-          let extraAttrs = "";
-          styleContent.split(";").forEach((pair) => {
-            const colonIdx = pair.indexOf(":");
-            if (colonIdx === -1) return;
-            const prop = pair.slice(0, colonIdx).trim().toLowerCase();
-            let val = pair.slice(colonIdx + 1).trim();
-            if (!prop || !val) return;
-            if (prop === "fill" && !/^none$/i.test(val) && !/^transparent$/i.test(val)) val = primaryColor;
-            if (prop === "stroke" && !/^none$/i.test(val)) val = primaryColor;
-            const presProps = ["fill","stroke","stroke-width","stroke-linecap","stroke-linejoin",
-              "stroke-miterlimit","stroke-dasharray","stroke-dashoffset",
-              "fill-opacity","stroke-opacity","opacity","stop-color","stop-opacity"];
-            if (presProps.includes(prop)) extraAttrs += ` ${prop}="${val}"`;
-          });
-          return extraAttrs;
-        });
+  function onShortcut(event) {
+    if (event.key === "Escape") {
+      closeEditor();
+      return;
     }
-  } else if (!isMultiColor) {
-    content = content
-      .replace(/\sstroke=["']currentColor["']/gi, ` stroke="${primaryColor}"`)
-      .replace(/\sfill=["']currentColor["']/gi, ` fill="${primaryColor}"`);
+    const isTyping = event.target.matches("input:not([type=range], [type=color], [type=checkbox], [type=radio]), select, textarea");
+    if (isTyping || event.ctrlKey || event.metaKey || event.altKey || el.helpDialog.open) return;
+    const actions = {
+      "/": () => {
+        closeEditor();
+        el.search.focus();
+        el.search.select();
+      },
+      "?": () => el.helpDialog.showModal(),
+      r: surprise, s: toggleSaved, c: copy, m: mixColors, t: toggleTheme,
+      d: () => download("svg", el.svg),
+    };
+    const action = actions[event.key.length === 1 ? event.key.toLowerCase() : event.key];
+    if (!action) return;
+    event.preventDefault();
+    action();
   }
 
-  let cleanAttrs = attributes;
-  if (!cleanAttrs.includes("xmlns=")) {
-    cleanAttrs = `xmlns="http://www.w3.org/2000/svg" ${cleanAttrs}`;
-  }
-
-  // Strip any residual style= and overflow= from root SVG attrs
-  // (forced-color-adjust is handled by CSS on .preview-box svg; overflow is re-added below)
-  cleanAttrs = cleanAttrs
-    .replace(/\s*style=["'][^"']*["']/gi, "")
-    .replace(/\s*overflow=["'][^"']*["']/gi, "");
-
-  if (!weight || isMultiColor) {
-    let rootAttrs = cleanAttrs;
-    if (state.colorModified && !isMultiColor) {
-      const fillStrokeAttrs = isStroke ? `fill="none" stroke="${primaryColor}"` : `fill="${primaryColor}"`;
-      const strippedAttrs = cleanAttrs.replace(/\s*(fill|stroke)=["'][^"']*["']/gi, "");
-      rootAttrs = `${strippedAttrs} ${fillStrokeAttrs} color="${primaryColor}"`;
-    }
-    const viewBox = parseViewBox(cleanAttrs);
-    return convertInlineStylesToPresentationAttributes(`<svg width="${formatNumber(viewBox.width)}" height="${formatNumber(viewBox.height)}" ${rootAttrs} overflow="visible">${content}</svg>`);
-  }
-
-  const viewBox = parseViewBox(cleanAttrs);
-  const radius = Math.abs(weight) * (weight > 0 ? 0.35 : 0.5);
-  const pad = Math.max(8, Math.ceil(radius * 4));
-  const filterId = "icon-weight";
-  const originalDefs = content.match(/<defs[\s\S]*?<\/defs>/gi) || [];
-  const body = content.replace(/<defs[\s\S]*?<\/defs>/gi, "");
-  const operator = weight > 0 ? "dilate" : "erode";
-
-  let newAttrs = cleanAttrs;
-  let filterX = viewBox.x - pad;
-  let filterY = viewBox.y - pad;
-  let filterW = viewBox.width + pad * 2;
-  let filterH = viewBox.height + pad * 2;
-
-  if (weight > 0) {
-    const newX = viewBox.x - pad;
-    const newY = viewBox.y - pad;
-    const newW = viewBox.width + pad * 2;
-    const newH = viewBox.height + pad * 2;
-    const newViewBoxStr = `viewBox="${formatNumber(newX)} ${formatNumber(newY)} ${formatNumber(newW)} ${formatNumber(newH)}"`;
-    
-    if (cleanAttrs.match(/\bviewBox=["'][^"']*["']/i)) {
-      newAttrs = cleanAttrs.replace(/\bviewBox=["'][^"']*["']/i, newViewBoxStr);
-    } else {
-      newAttrs = cleanAttrs + " " + newViewBoxStr;
-    }
-    filterX = newX;
-    filterY = newY;
-    filterW = newW;
-    filterH = newH;
-  }
-
-  const floodColor = (state.colorModified && !isMultiColor) ? primaryColor : "currentColor";
-  const fillStrokeAttrs = (state.colorModified && !isMultiColor) ? (isStroke ? `fill="none" stroke="${primaryColor}"` : `fill="${primaryColor}"`) : "";
-  const rootAttrs = `width="${formatNumber(viewBox.width)}" height="${formatNumber(viewBox.height)}" ${newAttrs} ${fillStrokeAttrs} overflow="visible"`;
-
-  return convertInlineStylesToPresentationAttributes(`<svg ${rootAttrs}><defs>${originalDefs.join("")}<filter id="${filterId}" x="${formatNumber(filterX)}" y="${formatNumber(filterY)}" width="${formatNumber(filterW)}" height="${formatNumber(filterH)}" filterUnits="userSpaceOnUse" primitiveUnits="userSpaceOnUse" color-interpolation-filters="sRGB"><feMorphology in="SourceAlpha" operator="${operator}" radius="${formatNumber(radius)}" result="morph" /><feFlood flood-color="${floodColor}" result="flood" /><feComposite in="flood" in2="morph" operator="in" result="filled" /></filter></defs><g filter="url(#${filterId})">${body}</g></svg>`);
-}
-
-function refreshPreview() {
-  if (!state.svgText) {
-    if (state.selected && window.location.protocol === "file:") showFileModePreview(state.selected);
-    updateControlValues();
-    return;
-  }
-  updateControlValues();
-  els.previewBox.style.setProperty("--preview-padding", `${Number(els.paddingRange.value) / 4}%`);
-  els.previewBox.innerHTML = editedSvg();
-}
-
-function downloadSvg() {
-  if (!state.selected) return;
-  const size = Number(els.exportSize.value);
-  let svgText = editedSvg();
-  if (size && svgText) {
-    svgText = svgText
-      .replace(/ width="[\d.]+"/, ` width="${size}"`)
-      .replace(/ height="[\d.]+"/, ` height="${size}"`);
-  }
-  const blob = new Blob([svgText], { type: "image/svg+xml;charset=utf-8" });
-  saveBlob(blob, exportName("svg"));
-}
-
-async function copySvgCode() {
-  const svg = editedSvg();
-  if (!svg) return;
-
-  try {
-    if (navigator.clipboard && window.isSecureContext) {
-      await navigator.clipboard.writeText(svg);
-    } else {
-      const textarea = document.createElement("textarea");
-      textarea.value = svg;
-      textarea.setAttribute("readonly", "");
-      textarea.classList.add("clip-helper");
-      document.body.append(textarea);
-      textarea.select();
-      const copied = document.execCommand("copy");
-      textarea.remove();
-      if (!copied) throw new Error("Clipboard copy was rejected");
-    }
-    showCopyStatus("SVG code copied!");
-  } catch (error) {
-    showCopyStatus("Could not copy SVG code.");
-    console.error(error);
-  }
-}
-
-function showCopyStatus(message) {
-  els.copyStatus.textContent = message;
-  window.clearTimeout(showCopyStatus.timer);
-  if (message) {
-    showCopyStatus.timer = window.setTimeout(() => {
-      els.copyStatus.textContent = "";
-    }, 2400);
-  }
-}
-
-async function downloadRaster(mimeType, extension) {
-  if (!state.selected) return;
-  const svgText = editedSvg();
-  if (!svgText) return;
-
-  const size = Number(els.exportSize.value);
-  const padding = Number(els.paddingRange.value);
-  const canvas = document.createElement("canvas");
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext("2d");
-  ctx.clearRect(0, 0, size, size);
-
-  // Encode SVG as a clean Data URL so Image() loads cross-domain on live sites without CORS or Blob URL restrictions
-  const dataUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgText)}`;
-  const img = new Image();
-  img.crossOrigin = "anonymous";
-
-  try {
-    await new Promise((resolve, reject) => {
-      img.onload = () => resolve();
-      img.onerror = (e) => reject(e);
-      img.src = dataUrl;
-    });
-
-    const drawSize = Math.max(1, size - padding * 2);
-    ctx.drawImage(img, padding, padding, drawSize, drawSize);
-
-    if (canvas.toBlob) {
-      canvas.toBlob((blob) => {
-        if (blob) {
-          saveBlob(blob, exportName(extension));
-        } else {
-          fallbackCanvasDownload(canvas, extension, mimeType);
-        }
-      }, mimeType);
-    } else {
-      fallbackCanvasDownload(canvas, extension, mimeType);
-    }
-  } catch (error) {
-    console.error("Raster generation via Data URL failed, attempting Blob URL fallback...", error);
-    try {
-      const svgBlob = new Blob([svgText], { type: "image/svg+xml;charset=utf-8" });
-      const blobUrl = URL.createObjectURL(svgBlob);
-      const img2 = new Image();
-      await new Promise((resolve, reject) => {
-        img2.onload = resolve;
-        img2.onerror = reject;
-        img2.src = blobUrl;
-      });
-      const drawSize = Math.max(1, size - padding * 2);
-      ctx.drawImage(img2, padding, padding, drawSize, drawSize);
-      URL.revokeObjectURL(blobUrl);
-      fallbackCanvasDownload(canvas, extension, mimeType);
-    } catch (fallbackErr) {
-      console.error("Raster download failed:", fallbackErr);
-    }
-  }
-}
-
-function fallbackCanvasDownload(canvas, extension, mimeType) {
-  try {
-    const dataUrl = canvas.toDataURL(mimeType);
-    const a = document.createElement("a");
-    a.href = dataUrl;
-    a.download = exportName(extension);
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-  } catch (e) {
-    console.error("DataURL download error:", e);
-  }
-}
-
-function updateControlValues() {
-  els.strokeValue.textContent = formatWeight(Number(els.strokeRange.value));
-  els.paddingValue.textContent = `${formatPx(Number(els.paddingRange.value))}`;
-}
-
-function formatWeight(value) {
-  if (value === 0) return "0";
-  return `${value > 0 ? "+" : ""}${value}`;
-}
-
-function formatPx(value) {
-  return `${Number.isInteger(value) ? value : value.toFixed(1).replace(/\.0$/, "")}px`;
-}
-
-function formatNumber(value) {
-  return `${Number.isInteger(value) ? value : Number(value.toFixed(2))}`;
-}
-
-function parseViewBox(attributes) {
-  const match = attributes.match(/\bviewBox="([^"]+)"/i);
-  if (!match) return { x: 0, y: 0, width: 512, height: 512 };
-
-  const parts = match[1]
-    .trim()
-    .split(/[\s,]+/)
-    .map((part) => Number(part));
-
-  if (parts.length !== 4 || parts.some((part) => Number.isNaN(part))) {
-    return { x: 0, y: 0, width: 512, height: 512 };
-  }
-
-  return {
-    x: parts[0],
-    y: parts[1],
-    width: parts[2],
-    height: parts[3],
-  };
-}
-
-function exportName(extension) {
-  const name = state.selected?.name || "icon";
-  const category = state.selected?.category || "edited";
-  return `${name}-${category}.${extension}`;
-}
-
-function saveBlob(blob, fileName) {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = fileName;
-  document.body.append(link);
-  link.click();
-  link.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 500);
-}
-
-init();
+  bind();
+  refresh();
+  loadList();
+})();

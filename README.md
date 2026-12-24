@@ -1,51 +1,66 @@
 # Apiro Free Icon Picker
 
-A fast, browser-based icon picker for browsing, recoloring, previewing, and exporting more than 30,000 icons.
+Search more than 240,000 icons in your browser, restyle them, and download or copy the result.
 
-## Live site
+**Live site:** [free-awesome.vercel.app](https://free-awesome.vercel.app). See the [portfolio project](https://fakhrulalam.site/work/apiro-free-icon-picker/) for an overview.
 
-Visit [free-awesome.vercel.app](https://free-awesome.vercel.app). See the [portfolio project](https://fakhrulalam.site/work/apiro-free-icon-picker/) for an overview.
+## What it does
 
-## How to use
+- **Search that forgives.** Word order, plurals, common synonyms ("garbage" finds trash icons) and typos all work.
+- **Restyle.** Change every color in an icon, its thickness, padding, rotation and background.
+- **Export.** SVG, PNG and WebP files from 64 to 2048 px, or copy SVG code, a React component, a CSS class, a data URI or a PNG image.
+- **Save icons** in your browser and download them together as a ZIP, with your current styling applied.
+- **Share.** Every icon and search has its own link.
+- **Works with a keyboard**, on phones, and in light and dark. Press `?` on the site for shortcuts.
 
-1. Search for an icon by name or browse the style tabs.
-2. Select an icon to open it in the editor.
-3. Choose the icon color, canvas size, and padding.
-4. Export it using one of the available options:
-   - **SVG** downloads the edited vector file.
-   - **PNG** downloads a transparent PNG image.
-   - **WebP** downloads a transparent WebP image.
-   - **Copy SVG** copies the edited SVG markup to your clipboard.
+## Run it on your computer
 
-## Run locally
+You need [Python 3](https://www.python.org/downloads/). There is nothing to install or build.
 
-This is a static site, so no package installation or build step is required.
-
-### Windows
-
-Double-click `start-icon-shelf.bat`.
-
-### macOS or Linux
-
-From the project directory, run:
+On Windows, double-click `start-icon-shelf.bat`. On macOS or Linux:
 
 ```bash
-python3 -m http.server 5177 --bind 127.0.0.1
+python3 serve.py --open
 ```
 
-Then open [http://127.0.0.1:5177](http://127.0.0.1:5177).
+The site opens at <http://127.0.0.1:5177>. Use `serve.py` instead of `python -m http.server`, which refuses connections when many icons load at once and leaves blank tiles.
 
-Opening `index.html` directly supports basic previews, but running the local server is required for color editing and exports.
+## Change something
 
-## Project files
+After you edit a file or add icons, run these two commands. They need [Node.js](https://nodejs.org) 22 or newer.
 
-- `index.html` — page structure
-- `styles.css` — layout and responsive styling
-- `app.js` — search, preview, editing, and export behavior
-- `icon-manifest.js` — icon index used by the browser
-- `freeawesome/` — SVG icon library
-- `vercel.json` — Vercel headers and deployment configuration
+```bash
+git add freeawesome        # only when you added or changed icons
+node scripts/build.mjs     # updates the icon list and file versions
+node --test scripts/check.mjs
+```
+
+The first build reads every icon and takes up to a minute. Later builds take a few seconds.
+
+GitHub runs the same checks on every push. They catch damaged or scripted icons, an outdated icon list, outdated file versions, and broken search.
+
+## Files
+
+| Path | What it holds |
+|---|---|
+| `index.html`, `styles.css`, `app.js` | The page |
+| `search.js` | Icon list format, search, synonyms and typo suggestions |
+| `svg.js` | Cleans, recolors and renders icons for the preview and every export |
+| `zip.js` | Writes ZIP files |
+| `theme.js` | Applies the saved light or dark theme before the page is drawn |
+| `icon-manifest.js` | The icon list, written by `scripts/build.mjs` |
+| `freeawesome/` | The SVG icons, one folder per style |
+| `scripts/` | Build and checks |
+| `vercel.json` | Security headers and caching |
+
+## Icons that are left out
+
+The build leaves an icon off the list when a browser cannot show it, when it contains a script, or when the same drawing with the same name is already in that style. The files stay in `freeawesome/`. The build prints each damaged icon and the reason.
+
+## Icon licenses
+
+The icons come from many sets, and each set has its own license. Check the license before you use an icon in a product. Some files are marked Font Awesome Pro, which needs a paid license. The site shows a notice on those, and exports keep the license text that is in the file.
 
 ## Deployment
 
-The site is deployed on Vercel. Pushing changes to the connected GitHub repository automatically triggers a new production deployment.
+Vercel publishes every push to `main`.

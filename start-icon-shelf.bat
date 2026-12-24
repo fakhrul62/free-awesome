@@ -4,12 +4,12 @@ cd /d "%~dp0"
 
 where python >nul 2>nul
 if errorlevel 1 (
-  echo Python was not found. Install Python or run this folder with another local web server.
+  echo Python was not found. Install Python from python.org, then try again.
   pause
   exit /b 1
 )
 
-powershell -NoProfile -ExecutionPolicy Bypass -Command ^
-  "$port=5177; $conn=Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue; if (-not $conn) { Start-Process -FilePath python -ArgumentList '-m','http.server',$port,'--bind','127.0.0.1' -WorkingDirectory '%CD%' -WindowStyle Hidden; Start-Sleep -Seconds 1 }; Start-Process ('http://127.0.0.1:' + $port + '/index.html')"
-
+echo Keep this window open while you use the icon picker.
+python serve.py --open
+if errorlevel 1 pause
 endlocal
