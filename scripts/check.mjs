@@ -17,7 +17,7 @@ const icons = IconSearch.decode(packed);
 const names = (query, count = 10) => IconSearch.search(icons, query).items.slice(0, count).map((icon) => icon.name.toLowerCase());
 
 test("scripts have no syntax errors", () => {
-  for (const file of ["app.js", "svg.js", "search.js", "zip.js", "theme.js"]) {
+  for (const file of ["app.js", "svg.js", "search.js", "zip.js"]) {
     execFileSync(process.execPath, ["--check", file], { cwd: new URL("../", import.meta.url) });
   }
 });

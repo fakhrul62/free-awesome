@@ -11,7 +11,7 @@ Search more than 235,000 icons in your browser, restyle them, and download or co
 - **Export.** SVG, PNG and WebP files from 64 to 2048 px, or copy SVG code, a React component, a CSS class, a data URI or a PNG image.
 - **Save icons** in your browser and download them together as a ZIP, with your current styling applied.
 - **Share.** Every icon and search has its own link.
-- **Works with a keyboard**, on phones, and in light and dark. Press `?` on the site for shortcuts.
+- **Works with a keyboard** and on phones. Press `?` on the site for shortcuts.
 
 ## Run it on your computer
 
@@ -47,7 +47,6 @@ GitHub runs the same checks on every push. They catch damaged or scripted icons,
 | `search.js` | Icon list format, search, synonyms and typo suggestions |
 | `svg.js` | Cleans, recolors and renders icons for the preview and every export |
 | `zip.js` | Writes ZIP files |
-| `theme.js` | Applies the saved light or dark theme before the page is drawn |
 | `icon-manifest.js` | The icon list, written by `scripts/build.mjs` |
 | `freeawesome/` | The SVG icons, one folder per style |
 | `scripts/` | Build and checks |

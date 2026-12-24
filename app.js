@@ -29,7 +29,7 @@
     hasBackground: $("#backgroundToggle"), background: $("#backgroundColor"), radius: $("#radiusRange"), backgroundRow: $("#backgroundRow"),
     reset: $("#resetEdits"), svg: $("#downloadSvg"), png: $("#downloadPng"), webp: $("#downloadWebp"),
     copyFormat: $("#copyFormat"), copy: $("#copyCode"), related: $("#related"), relatedBox: $("#relatedBox"),
-    surprise: $("#surprise"), theme: $("#themeToggle"), help: $("#helpButton"), helpDialog: $("#helpDialog"),
+    surprise: $("#surprise"), help: $("#helpButton"), helpDialog: $("#helpDialog"),
     toast: $("#toast"),
   };
 
@@ -717,14 +717,6 @@
     toast.timer = window.setTimeout(() => el.toast.classList.remove("is-visible"), 2600);
   }
 
-  function toggleTheme() {
-    const systemIsDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-    const current = document.documentElement.dataset.theme || (systemIsDark ? "dark" : "light");
-    const next = current === "dark" ? "light" : "dark";
-    document.documentElement.dataset.theme = next;
-    store.write("theme", next);
-  }
-
   /* ---------- Events ---------- */
 
   function bind() {
@@ -829,7 +821,6 @@
     el.share.addEventListener("click", shareLink);
 
     el.surprise.addEventListener("click", surprise);
-    el.theme.addEventListener("click", toggleTheme);
     el.help.addEventListener("click", () => el.helpDialog.showModal());
     el.helpDialog.addEventListener("click", (event) => {
       if (event.target === el.helpDialog) el.helpDialog.close();
@@ -855,7 +846,7 @@
         el.search.select();
       },
       "?": () => el.helpDialog.showModal(),
-      r: surprise, s: toggleSaved, c: copy, m: mixColors, t: toggleTheme,
+      r: surprise, s: toggleSaved, c: copy, m: mixColors,
       d: () => download("svg", el.svg),
     };
     const action = actions[event.key.length === 1 ? event.key.toLowerCase() : event.key];

@@ -1,6 +1,6 @@
 /* The live security policy blocks style="" in HTML and exports. Use classes or JavaScript's element.style. */
 :root {
-  color-scheme: light;
+  color-scheme: only light;
   --page: #dcebfd;
   --panel: #ffffff;
   --soft: #e0eeff;
@@ -17,38 +17,6 @@
   --shadow: 5px 5px 0 var(--shade);
   --shadow-small: 3px 3px 0 var(--shade);
   --mono: ui-monospace, "Cascadia Code", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    color-scheme: dark;
-    --page: #0d1526;
-    --panel: #17233b;
-    --soft: #22324f;
-    --ink: #eaf2ff;
-    --muted: #a9b9d3;
-    --line: #6f8ab5;
-    --accent: #1a75e8;
-    --accent-text: #8ec2ff;
-    --shade: #050a14;
-    --tile-paper: #e6eefa;
-    --tile-hover: #ffe388;
-  }
-}
-
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --page: #0d1526;
-  --panel: #17233b;
-  --soft: #22324f;
-  --ink: #eaf2ff;
-  --muted: #a9b9d3;
-  --line: #6f8ab5;
-  --accent: #1a75e8;
-  --accent-text: #8ec2ff;
-  --shade: #050a14;
-  --tile-paper: #e6eefa;
-  --tile-hover: #ffe388;
 }
 
 *,
@@ -460,7 +428,6 @@ h1 {
   height: 1px;
 }
 
-/* Tiles stay light in both themes because most icons are black */
 .tile {
   position: relative;
   display: flex;
