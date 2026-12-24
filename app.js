@@ -179,6 +179,8 @@
     const image = document.createElement("img");
     image.src = urlOf(icon);
     image.alt = "";
+    image.className = "is-loading";
+    image.addEventListener("load", () => image.classList.remove("is-loading"), { once: true });
     image.loading = "lazy";
     image.decoding = "async";
     image.width = 40;

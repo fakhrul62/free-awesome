@@ -486,6 +486,12 @@ h1 {
   transition: transform 160ms cubic-bezier(0.3, 1.8, 0.5, 1);
 }
 
+.tile img.is-loading {
+  border-radius: 50%;
+  background: #dbe5f2;
+  animation: ghost 0.8s ease-in-out infinite alternate;
+}
+
 .tile span {
   width: 100%;
   overflow: hidden;
@@ -526,6 +532,7 @@ h1 {
 }
 
 .tile.is-broken img {
+  animation: none;
   opacity: 0.15;
 }
 
@@ -840,7 +847,13 @@ h1 {
   height: 62%;
 }
 
-.related .tile span {
+.related .tile img.is-loading {
+  border-radius: 50%;
+  background: #dbe5f2;
+  animation: ghost 0.8s ease-in-out infinite alternate;
+}
+
+.tile span {
   display: none;
 }
 
