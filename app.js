@@ -22,7 +22,7 @@
     empty: $("#emptyState"), emptyTitle: $("#emptyTitle"), emptyText: $("#emptyText"), emptyAction: $("#emptyAction"),
     editor: $("#editor"), backdrop: $("#backdrop"), closeEditor: $("#closeEditor"),
     stage: $("#previewStage"), preview: $("#previewImage"), message: $("#previewMessage"), sizes: $("#sizeStrip"),
-    name: $("#selectedName"), meta: $("#selectedMeta"), save: $("#saveIcon"), share: $("#shareIcon"), license: $("#licenseNote"),
+    name: $("#selectedName"), meta: $("#selectedMeta"), save: $("#saveIcon"), share: $("#shareIcon"),
     swatches: $("#swatches"), presets: $("#presets"), colorNote: $("#colorNote"), mix: $("#mixColors"),
     weight: $("#weightRange"), weightOut: $("#weightValue"), padding: $("#paddingRange"), paddingOut: $("#paddingValue"),
     rotate: $("#rotateIcon"), flipX: $("#flipX"), flipY: $("#flipY"), size: $("#exportSize"),
@@ -274,7 +274,6 @@
     state.colors = {};
     el.name.textContent = titleOf(icon);
     el.meta.textContent = `${capital(icon.style)} style`;
-    el.license.hidden = true;
     el.message.hidden = true;
     el.grid.querySelector(".is-active")?.classList.remove("is-active");
     el.grid.querySelector(`[data-id="${CSS.escape(idOf(icon))}"]`)?.classList.add("is-active");
@@ -295,7 +294,6 @@
       const model = SvgEngine.parse(await response.text());
       if (request !== state.request) return;
       state.model = model;
-      el.license.hidden = !/commercial license/i.test(model.license);
       renderSwatches();
       setReady(true);
       refresh();

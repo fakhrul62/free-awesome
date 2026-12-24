@@ -31,11 +31,14 @@ export function listIcons() {
 
 const TOKEN = /<!--[\s\S]*?-->|<!\[CDATA\[[\s\S]*?\]\]>|<\?[\s\S]*?\?>|<!DOCTYPE[^[>]*(?:\[[\s\S]*?\])?\s*>|<(\/?)([\w:.-]+)((?:\s+[\w:.-]+\s*=\s*(?:"[^"<]*"|'[^'<]*'))*)\s*(\/?)>|[^<]+/gy;
 
+export const PAID = "needs a paid license";
+
 // Browsers refuse to show an SVG file that is not strictly valid XML, so check what they check
 export function findProblem(svg) {
   const text = svg.replace(/^\uFEFF/, "").trim();
   if (!text) return "empty file";
   if (/<script[\s>]|javascript:|<[^>]+\son[a-z]+\s*=/i.test(text)) return "contains a script";
+  if (/commercial license/i.test(text)) return PAID;
 
   const open = [];
   const prefixes = new Set(["xml", "xmlns"]);

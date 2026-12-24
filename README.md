@@ -1,6 +1,6 @@
 # Apiro Free Icon Picker
 
-Search more than 240,000 icons in your browser, restyle them, and download or copy the result.
+Search more than 235,000 icons in your browser, restyle them, and download or copy the result.
 
 **Live site:** [free-awesome.vercel.app](https://free-awesome.vercel.app). See the [portfolio project](https://fakhrulalam.site/work/apiro-free-icon-picker/) for an overview.
 
@@ -59,7 +59,9 @@ The build leaves an icon off the list when a browser cannot show it, when it con
 
 ## Icon licenses
 
-The icons come from many sets, and each set has its own license. Check the license before you use an icon in a product. Some files are marked Font Awesome Pro, which needs a paid license. The site shows a notice on those, and exports keep the license text that is in the file.
+The icons come from many sets, and each set has its own license. Check the license before you use an icon in a product. Exports keep any license text that is in the file.
+
+Do not add Font Awesome Pro icons. Their license does not allow giving them away, and the checks fail when a file carries that license.
 
 ## Deployment
 

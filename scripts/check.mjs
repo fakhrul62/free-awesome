@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { test } from "node:test";
 import { crc32 } from "node:zlib";
-import { findProblem, listIcons, loadScript, packManifest, readIcons, readText, stampIndex } from "./lib.mjs";
+import { findProblem, listIcons, loadScript, packManifest, PAID, readIcons, readText, stampIndex } from "./lib.mjs";
 
 const IconSearch = loadScript("search.js");
 const makeZip = loadScript("zip.js");
@@ -24,7 +24,10 @@ test("scripts have no syntax errors", () => {
 
 test("icon list matches the icon files, with no broken or scripted icons", async () => {
   const files = listIcons();
-  const { byStyle } = packManifest(files, await readIcons(files));
+  const problems = await readIcons(files);
+  const paid = files.filter((file) => problems.get(file.hash) === PAID).map((file) => file.path);
+  assert.deepEqual(paid, [], "These icons need a paid license. Remove the files.");
+  const { byStyle } = packManifest(files, problems);
   assert.ok(IconSearch.encode(byStyle) === packed, "icon-manifest.js is out of date. Run: node scripts/build.mjs");
   const paths = new Set(files.map((file) => file.path));
   const missing = icons.filter((icon) => !paths.has(`freeawesome/${icon.style}/${icon.name}.svg`));
@@ -71,7 +74,7 @@ test("icons with several colors still have them", () => {
     return new Set(svg.toLowerCase().match(/#[0-9a-f]{3,6}\b|rgb\([\d, ]+\)/g)).size < 2;
   });
   assert.deepEqual(flattened, [], "These icons lost their colors. Undo the edit that changed them.");
-  assert.ok(icons.length > 240000, `Only ${icons.length} icons are listed`);
+  assert.ok(icons.length > 230000, `Only ${icons.length} icons are listed`);
 });
 
 test("index.html points at the current version of every file", () => {
@@ -94,6 +97,7 @@ test("unsafe and damaged icons are detected", () => {
   assert.equal(findProblem(`${svg("")}/svg>`), "text outside the drawing");
   assert.equal(findProblem(svg("<script>x</script>")), "contains a script");
   assert.equal(findProblem(svg("", ' onload="x()"')), "contains a script");
+  assert.equal(findProblem(svg("<!-- Pro (Commercial License) -->")), PAID);
   assert.match(findProblem(svg("<g>")), /unexpected/);
   assert.match(findProblem(svg("<i:ref/>")), /undeclared prefix/);
   assert.match(findProblem(svg('<g fill="a" fill="b"/>')), /repeated attribute/);
