@@ -132,6 +132,8 @@ function readBatch(hashes) {
 
 if (!isMainThread && workerData?.hashes) parentPort.postMessage(await readBatch(workerData.hashes));
 
+export const leftOut = new Set(readText("scripts/left-out.txt").split("\n").filter((line) => line && !line.startsWith("#")));
+
 export function packManifest(icons, problems) {
   const byStyle = Object.fromEntries(STYLES.map((style) => [style, []]));
   const skipped = { duplicates: 0, broken: [] };
@@ -145,6 +147,7 @@ export function packManifest(icons, problems) {
   });
   for (const { hash, path, style, name } of ordered) {
     if (!byStyle[style]) throw new Error(`Unknown style folder: ${path}`);
+    if (leftOut.has(`${style}/${name}`)) continue;
     if (problems.has(hash)) {
       skipped.broken.push([path, problems.get(hash)]);
       continue;
@@ -162,8 +165,10 @@ export function packManifest(icons, problems) {
 }
 
 // index.html with ?v=<content hash> on every local file, so browsers can cache them for a year
-export function stampIndex() {
-  return readText("index.html").replace(/((?:src|href)=")([\w-]+\.(?:js|css|svg))(?:\?v=\w+)?"/g, (_, start, file) => {
+export function stampIndex(icons) {
+  const iconVersion = createHash("sha256").update(icons.map((icon) => icon.hash).join()).digest("hex").slice(0, 10);
+  const html = readText("index.html").replace(/data-icons="\w*"/, `data-icons="${iconVersion}"`);
+  return html.replace(/((?:src|href)=")([\w-]+\.(?:js|css|svg))(?:\?v=\w+)?"/g, (_, start, file) => {
     const hash = createHash("sha256").update(readText(file)).digest("hex").slice(0, 10);
     return `${start}${file}?v=${hash}"`;
   });

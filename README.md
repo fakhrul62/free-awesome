@@ -55,7 +55,7 @@ GitHub runs the same checks on every push. They catch damaged or scripted icons,
 
 ## Icons that are left out
 
-The build leaves an icon off the list when a browser cannot show it, when it contains a script, or when the same drawing with the same name is already in that style. The files stay in `freeawesome/`. The build prints each damaged icon and the reason.
+The build leaves an icon off the list when a browser cannot show it, when it contains a script, or when the same drawing with the same name is already in that style. Icons with nothing to see in them are listed by hand in `scripts/left-out.txt`. The files stay in `freeawesome/`. The build prints each damaged icon and the reason.
 
 ## Icon licenses
 

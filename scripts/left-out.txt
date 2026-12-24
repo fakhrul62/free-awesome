@@ -1,0 +1,45 @@
+# Icons kept in freeawesome/ but not shown on the site, because there is nothing to see in them.
+# One icon per line: style/name
+
+# Draw nothing
+bold/450662-Blank
+colored/314950-Home
+colored/476861-Define-location
+colored/484681-Paper-bag-part-2
+colored/485115-Paper-bag-part-2
+colored/485306-Printer-part-2
+line/504841-Schoolplanner
+misc/374376-Question-best
+misc/374492-Travel-mode
+misc/375195-Toggle-panel-right
+misc/423951-Menu-horizontal-list
+misc/423953-Minus-strips-delete
+misc/433914-Brand-circle
+misc/501996-Iconnameset
+misc/503463-Pantograph-bottom-up
+misc/503467-Pantograph-top-down
+
+# Draw only a plain block that does not match the name
+bold/476660-Create
+bold/476737-Record
+colored/371421-Native-button
+line/snapchat
+misc/323635-Weight-lifting-down
+misc/349421-Json
+misc/355265-Status-disabled-small
+misc/361940-Pubsubhubbub-pub
+misc/366270-Media-zip
+misc/394100-Curve
+misc/399289-Start
+misc/412579-Create
+misc/412662-Record
+misc/433944-Grid-1
+misc/435577-Buildtype-14px-fill
+misc/435581-Buildtype-20px-fill
+misc/436326-Asphalt
+misc/436328-Asphalt-gray
+misc/436329-Asphalt-green
+misc/436331-Asphalt-red
+misc/436397-Concrete
+solid/443668-Gui-action
+solid/solid

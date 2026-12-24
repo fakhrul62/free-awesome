@@ -4,6 +4,7 @@
  *   node --test scripts/check.mjs
  */
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { test } from "node:test";
 import { crc32 } from "node:zlib";
@@ -30,8 +31,51 @@ test("icon list matches the icon files, with no broken or scripted icons", async
   assert.deepEqual(missing, []);
 });
 
+// A bulk "make everything currentColor" edit once turned 36,000 icons into solid blocks.
+// These samples cover every style folder, so an edit like that fails here.
+test("icons with several colors still have them", () => {
+  const samples = `
+    bold/486046-Money-chongzhiguanli-line
+    bold/489471-File-video
+    bold/489470-File-remove
+    bold/489525-Neutral-face
+    bold/489457-Enter
+    bold/500305-View-filter
+    duotone/466316-Medical-receipt-left-3
+    duotone/464427-Coin
+    duotone/465708-Note-check
+    duotone/508323-User
+    duotone/474126-Check
+    duotone/388287-Pie-six
+    line/442054-Appointment-missed-symbolic
+    line/522380-Clock-0300
+    line/507048-Cha-cloud
+    line/523437-Gamepad-old
+    line/500092-Manatee
+    line/507079-Des-pour
+    misc/508406-Belfius
+    misc/312374-Inbox-tray
+    misc/435662-File-manifest
+    misc/374191-Wurst
+    misc/312532-Man-getting-haircut
+    misc/313040-Shower
+    solid/449790-Inventory
+    solid/423813-Ribbon-origami-paper
+    solid/408568-Molotov-cocktail-war-fire-burn
+    solid/422888-Audio-media-multimedia-15
+    solid/420025-Watch-smartwatch-lock
+    solid/440512-Rick
+  `.trim().split(/\s+/);
+  const flattened = samples.filter((icon) => {
+    const svg = readFileSync(new URL(`../freeawesome/${icon}.svg`, import.meta.url), "utf8");
+    return new Set(svg.toLowerCase().match(/#[0-9a-f]{3,6}\b|rgb\([\d, ]+\)/g)).size < 2;
+  });
+  assert.deepEqual(flattened, [], "These icons lost their colors. Undo the edit that changed them.");
+  assert.ok(icons.length > 240000, `Only ${icons.length} icons are listed`);
+});
+
 test("index.html points at the current version of every file", () => {
-  assert.ok(stampIndex() === readText("index.html"), "File hashes are out of date. Run: node scripts/build.mjs");
+  assert.ok(stampIndex(listIcons()) === readText("index.html"), "File hashes are out of date. Run: node scripts/build.mjs");
 });
 
 test("index.html has everything the app looks up, and nothing the security policy blocks", () => {

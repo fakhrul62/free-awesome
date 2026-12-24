@@ -15,7 +15,7 @@ const problems = await readIcons(icons);
 const { byStyle, skipped } = packManifest(icons, problems);
 
 writeFileSync(new URL("icon-manifest.js", root), `window.ICON_DATA = ${JSON.stringify(encode(byStyle))};\n`);
-writeFileSync(new URL("index.html", root), stampIndex());
+writeFileSync(new URL("index.html", root), stampIndex(icons));
 
 const total = Object.values(byStyle).reduce((sum, names) => sum + names.length, 0);
 console.log(`Listed ${total.toLocaleString("en")} icons. Left out ${skipped.duplicates.toLocaleString("en")} duplicates.`);

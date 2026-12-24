@@ -60,7 +60,9 @@
   };
 
   const idOf = (icon) => `${icon.style}/${icon.name}`;
-  const urlOf = (icon) => `freeawesome/${icon.style}/${encodeURIComponent(icon.name)}.svg`;
+  // The version changes when any icon does, so browsers never keep showing an outdated drawing
+  const iconVersion = $("#iconData").dataset.icons;
+  const urlOf = (icon) => `freeawesome/${icon.style}/${encodeURIComponent(icon.name)}.svg?v=${iconVersion}`;
   const titleOf = (icon) => IconSearch.prettyName(icon.name);
   const capital = (word) => word.charAt(0).toUpperCase() + word.slice(1);
   const count = (number, word) => `${number.toLocaleString()} ${word}${number === 1 ? "" : "s"}`;
